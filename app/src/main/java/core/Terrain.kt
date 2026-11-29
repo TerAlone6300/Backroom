@@ -84,6 +84,20 @@ class TerrainBake(private val ow: OpenWorld, private val floorTex: IntArray) {
         for (i in 0 until RING * RING) { val t = ring.get(i) ?: continue; if (hypot((t.cx + 0.5) * TILE - px, (t.cy + 0.5) * TILE - py) > RADIUS + 3 * TILE) ring.compareAndSet(i, t, null) }
     }
 
+    /** The baked tiles within `radius` of the player that are ready and current (for the GPU to upload). */
+    fun snapshot(px: Double, py: Double, radius: Double): List<Tile> {
+        val out = ArrayList<Tile>()
+        for (i in 0 until RING * RING) { val t = ring.get(i) ?: continue; if (t.version == version && hypot((t.cx + 0.5) * TILE - px, (t.cy + 0.5) * TILE - py) <= radius) out.add(t) }
+        return out
+    }
+    /** The coarse far ground as a 64 x 64 colour grid centred on the player, indexed by (cell and 63): fills what is missing (cheap, cached). */
+    fun coarseGrid(px: Double, py: Double, out: IntArray) {
+        val c0x = floor(px / TILE).toInt(); val c0y = floor(py / TILE).toInt()
+        for (dy in -31..31) for (dx in -31..31) { val cx = c0x + dx; val cy = c0y + dy; out[(cy and 63) * 64 + (cx and 63)] = coarseAt(cx, cy) }
+    }
+    /** Update that never blocks: also call [update] first. */
+    fun ready(px: Double, py: Double): Boolean { val cx = floor(px / TILE).toInt(); val cy = floor(py / TILE).toInt(); val t = ring.get(slot(cx, cy)); return t != null && t.cx == cx && t.cy == cy && t.version == version }
+
     /** Bakes the tiles right round the player now (first frame of a level), so the ground is not blurry while the workers catch up. */
     fun prewarm(px: Double, py: Double) {
         val cx0 = floor(px / TILE).toInt(); val cy0 = floor(py / TILE).toInt()

@@ -63,7 +63,7 @@ class Atmosphere(private val w: Int, private val h: Int) {
 
     /** Pollen, seeds and dust hanging in the sunlight: soft dots that drift round the player, hidden behind walls, brightest when you look into the sun. */
     fun dust(px: IntArray, zb: DoubleArray, x: Double, y: Double, dirX: Double, dirY: Double, pl: Double, hz: Int, vs: Double, camH: Double, t: Double,
-             facing: Double, color: Int, density: Double) {
+             facing: Double, color: Int, density: Double, overlay: Boolean = false) {
         val count = (160 * density).toInt(); val box = 12.0
         val cr = (color shr 16) and 255; val cg = (color shr 8) and 255; val cb = color and 255
         val view = (0.35 + 0.65 * facing.coerceIn(0.0, 1.0))
@@ -86,7 +86,8 @@ class Atmosphere(private val w: Int, private val h: Int) {
             for (j in -ri..ri) for (k in -ri..ri) {
                 val d = hypot(j.toDouble(), k.toDouble()) / rad; if (d >= 1.0) continue
                 val px0 = sx + k; val py0 = sy + j; if (px0 !in 0 until w || py0 !in 0 until h || depth >= zb[px0]) continue
-                val v = a * (1 - d) * (1 - d) * 0.9; val c = px[py0 * w + px0]
+val v = a * (1 - d) * (1 - d) * 0.9; val c = px[py0 * w + px0]
+                if (overlay) { if ((c ushr 24) == 0) px[py0 * w + px0] = ((v * 255).toInt().coerceIn(0, 255) shl 24) or (color and 0xFFFFFF); continue } // transparent pixel: a soft dot with its own alpha
                 px[py0 * w + px0] = pack(min(255, ((c shr 16) and 255) + (cr * v).toInt()), min(255, ((c shr 8) and 255) + (cg * v).toInt()), min(255, (c and 255) + (cb * v).toInt()))
             }
         }
@@ -110,6 +111,7 @@ class Atmosphere(private val w: Int, private val h: Int) {
                 val d = hypot(k / rw, j / max(rh, 0.5)); if (d >= 1.0) continue
                 val px0 = sx + k; val py0 = sy + j; if (px0 !in 0 until w || py0 !in 0 until h) continue
                 val o = px[py0 * w + px0]; val aa = a * (1 - d * d * 0.5) * (0.75 + 0.25 * (1 - d))
+                if (overlay) { if ((o ushr 24) == 0) px[py0 * w + px0] = ((aa * 255).toInt().coerceIn(0, 255) shl 24) or (c[0] shl 16) or (c[1] shl 8) or c[2]; continue }
                 px[py0 * w + px0] = pack((((o shr 16) and 255) * (1 - aa) + c[0] * aa).toInt(), (((o shr 8) and 255) * (1 - aa) + c[1] * aa).toInt(), ((o and 255) * (1 - aa) + c[2] * aa).toInt())
             }
         }

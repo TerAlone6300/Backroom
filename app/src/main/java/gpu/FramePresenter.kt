@@ -9,5 +9,12 @@ interface FramePresenter {
     fun present(px: IntArray, viewW: Int, viewH: Int): Boolean
     /** Draws the 3D view itself, on the GPU, from the scene data Renderer.buildScene made. false = this backend failed. */
     fun presentScene(scene: SceneData, viewW: Int, viewH: Int): Boolean
+    /** True when this backend can draw open worlds from voxel meshes ([presentMesh]). */
+    val supportsMesh: Boolean get() = false
+    /**
+     * Draws an open world on the GPU from voxel meshes and baked ground (see MeshFrame), then lays the CPU [overlay] (sprites, particles, HUD:
+     * 0xAARRGGBB, alpha 0 = transparent) over it and applies the post effects. false = this backend failed.
+     */
+    fun presentMesh(frame: MeshFrame, overlay: IntArray?, viewW: Int, viewH: Int): Boolean = false
     fun release()
 }

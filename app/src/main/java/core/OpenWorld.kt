@@ -25,6 +25,8 @@ interface OpenWorld {
     fun texIndex(style: Int, unit: Int, ht: Int): Int
     /** Ground colour at (wx, wy) in cell (ix, iy); `base` is the grain taken from the level's floor texture. */
     fun ground(wx: Double, wy: Double, ix: Int, iy: Int, base: Int): Int
+    /** True when the GPU may draw this world from voxel meshes (VoxelMesh) and baked ground (TerrainBake) instead of the CPU raycaster. Needs [bakeFrom], a flat light (no lamps on the ground) and a sun-lit or plain sky. */
+    val gpuMesh: Boolean get() = false
     /** From this distance (world units) the renderer reads the ground from [TerrainBake] (baked on the CPU) instead of calling [ground] per pixel; null = never. */
     val bakeFrom: Double? get() = null
     /** Changes whenever [ground] changes while the game runs (e.g. a path opens): baked tiles of an older version are rebuilt. */

@@ -604,7 +604,15 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
         val kind = Settings.renderer
         if (gpu.usable(kind)) {
             if (r.buildScene(g, t, others, hud, scene)) { if (gpu.presentScene(scene, r.W, r.H, kind)) return true }
-            else { r.render(px, g, t, others, hud, net?.playerSkins ?: emptyMap()); if (gpu.present(px, r.W, r.H, kind)) return true }
+            else {
+                // open worlds that allow it: the GPU draws walls, ground and sky from voxel meshes, the CPU only the sprites and the HUD
+                val mesh = if (gpu.meshCapable(kind)) r.buildMesh(g, t) else null
+                if (mesh != null) {
+                    r.renderOverlay(px, g, t, others, hud, net?.playerSkins ?: emptyMap())
+                    if (gpu.presentMesh(mesh, px, r.W, r.H, kind)) return true
+                }
+                r.render(px, g, t, others, hud, net?.playerSkins ?: emptyMap()); if (gpu.present(px, r.W, r.H, kind)) return true
+            }
         }
         r.render(px, g, t, others, hud, net?.playerSkins ?: emptyMap())
         bmp.setPixels(px, 0, r.W, 0, 0, r.W, r.H)

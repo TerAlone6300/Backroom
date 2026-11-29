@@ -56,6 +56,7 @@ object Hortus : OpenWorld {
     /** The way out, once you have wished for it (or null). */
     @Volatile var path: ExitPath? = null
     override val bakeFrom: Double? get() = 1.2
+    override val gpuMesh: Boolean get() = true
     override val groundVersion: Int get() = System.identityHashCode(path)
     /** Sprite codes IVLANIA..IVLANIA + 7: an Ivlania with one of eight flowers for a head. */
     const val IVLANIA = 50

@@ -79,8 +79,63 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         val dx = bx - ax; val dy = by - ay; val t = (((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)).coerceIn(0.0, 1.0)
         return hypot(px - (ax + t * dx), py - (ay + t * dy))
     }
-    private fun blend(a: Int, b: Int, t: Int): Int { val u = 256 - t
+    private fun blend(a: Int, b: Int, t: Int): Int { if (overlayOnly && (a ushr 24) == 0) return (t.coerceIn(0, 255) shl 24) or (b and 0xFFFFFF) // over a transparent pixel: keep the alpha
+        val u = 256 - t
         return pack((((a shr 16) and 255) * u + ((b shr 16) and 255) * t) shr 8, (((a shr 8) and 255) * u + ((b shr 8) and 255) * t) shr 8, ((a and 255) * u + (b and 255) * t) shr 8) }
+
+    private var overlayOnly = false
+    /**
+     * Only what the GPU does not draw from voxel meshes: sprites (other players, entities), pollen and petals, the HUD. Everything else stays transparent
+     * (alpha 0); translucent pixels keep their alpha. Used together with [buildMesh]; same camera, same wall distances for the sprites' occlusion.
+     */
+    fun renderOverlay(px: IntArray, g: Game, t: Double, others: Collection<DoubleArray>, hud: Boolean = true, skins: Map<Int, RemotePlayerSkin> = emptyMap()) {
+        overlayOnly = true
+        try { java.util.Arrays.fill(px, 0, W * H, 0); render(px, g, t, others, hud, skins) } finally { overlayOnly = false }
+    }
+    private val chunkCaches = HashMap<Int, ChunkCache>()
+    private val coarseBuf = IntArray(64 * 64)
+    /**
+     * The GPU version of an open-world frame: wall meshes + baked ground + sky, drawn by the presenter. Returns null when the world does not take
+     * this path (then the CPU raycaster draws, as before). Sprites and the post effects are not part of it (the presenter composites the CPU overlay).
+     */
+    fun buildMesh(g: Game, t: Double): MeshFrame? {
+        val lv = g.level; val spec = levelSpec(lv); val ow = spec.world ?: return null
+        if (!ow.gpuMesh || !Settings.filterOn() || ow.bakeFrom == null) return null
+        val d = levelDef(lv); val ts = texOf(lv); val x = g.x; val y = g.y
+        val bk = bakeFor(lv, ow, ts, x, y); bk.update(x, y)
+        val sn = ow.sun
+        val cc = chunkCaches.getOrPut(lv) { ChunkCache(ow, lv).also { c -> c.rich = sn != null; c.sunX = if (sn != null) cos(sn.azimuth) else 0.0; c.sunY = if (sn != null) sin(sn.azimuth) else 0.0; c.prewarm(x, y) } }
+        val chunks = cc.visible(x, y, 72.0)
+        val dx = cos(g.a); val dy = sin(g.a); val pl = tan(Math.toRadians(Settings.fov.toDouble()) / 2.0); val vs = 0.66 / pl; val hz = horizon(g)
+        val u = FloatArray(MeshFrame.UNIFORMS)
+        val gl = if (sin(t * 2.7) * sin(t * 13.1) > 0.985) 0.75 else 1.0
+        u[0] = W.toFloat(); u[1] = H.toFloat(); u[2] = x.toFloat(); u[3] = y.toFloat()
+        u[4] = g.camH.toFloat(); u[5] = vs.toFloat(); u[6] = hz.toFloat(); u[7] = pl.toFloat()
+        u[8] = dx.toFloat(); u[9] = dy.toFloat(); u[10] = (-dy * pl).toFloat(); u[11] = (dx * pl).toFloat()
+        u[12] = gl.toFloat(); u[13] = (d.fogK * Settings.fogScale).toFloat(); u[14] = (ow.hazeK * Settings.fogScale).toFloat(); u[15] = (d.ambient * gl).toFloat()
+        u[16] = d.tint[0] / 255f; u[17] = d.tint[1] / 255f; u[18] = d.tint[2] / 255f; u[19] = if (sn != null) sn.azimuth.toFloat() else -99f
+        val hc = ow.haze; u[20] = ((hc shr 16) and 255) / 255f; u[21] = ((hc shr 8) and 255) / 255f; u[22] = (hc and 255) / 255f; u[23] = if (sn != null) 1f else 0f
+        val sc = sn?.color ?: 0xFFFFFF; u[24] = ((sc shr 16) and 255) / 255f; u[25] = ((sc shr 8) and 255) / 255f; u[26] = (sc and 255) / 255f; u[27] = ow.skyH.toFloat()
+        u[28] = ow.skyW.toFloat()
+        val tiles = bk.snapshot(x, y, TerrainBake.RADIUS + 4.0)
+        val tv = FloatArray(tiles.size * 6 * VoxelMesh.STRIDE); var n = 0
+        val u0 = TerrainBake.PAD.toFloat() / TerrainBake.SZ; val u1 = (TerrainBake.PAD + TerrainBake.TILE * TerrainBake.RES).toFloat() / TerrainBake.SZ
+        for (tl in tiles) {
+            val wx0 = (tl.cx * TerrainBake.TILE).toFloat(); val wy0 = (tl.cy * TerrainBake.TILE).toFloat(); val wx1 = wx0 + TerrainBake.TILE; val wy1 = wy0 + TerrainBake.TILE; val ly = MeshFrame.layerOf(tl.cx, tl.cy).toFloat()
+            fun v(px: Float, py: Float, uu: Float, vv: Float) { val o = n * VoxelMesh.STRIDE; tv[o] = px; tv[o + 1] = py; tv[o + 2] = 0f; tv[o + 3] = uu; tv[o + 4] = vv; tv[o + 5] = ly; tv[o + 6] = 1f; n++ }
+            v(wx0, wy0, u0, u0); v(wx1, wy0, u1, u0); v(wx1, wy1, u1, u1); v(wx0, wy0, u0, u0); v(wx1, wy1, u1, u1); v(wx0, wy1, u0, u1)
+        }
+        val e = 140f; val fx = x.toFloat(); val fy = y.toFloat()
+        val far = FloatArray(6 * VoxelMesh.STRIDE)
+        run { val q = arrayOf(floatArrayOf(fx - e, fy - e), floatArrayOf(fx + e, fy - e), floatArrayOf(fx + e, fy + e), floatArrayOf(fx - e, fy - e), floatArrayOf(fx + e, fy + e), floatArrayOf(fx - e, fy + e))
+            for (i in 0 until 6) { far[i * VoxelMesh.STRIDE] = q[i][0]; far[i * VoxelMesh.STRIDE + 1] = q[i][1]; far[i * VoxelMesh.STRIDE + 6] = 1f } }
+        bk.coarseGrid(x, y, coarseBuf)
+        val m = OpenCamera.matrix(x, y, g.camH, dx, dy, pl, vs, hz, H, 0.05, 160.0)
+        val dgr = max(g.danger * g.danger * (0.5 + 0.5 * sin(t * (5 + 9 * g.danger))), g.halluc * 0.3 * (0.5 + 0.5 * sin(t * 1.9)))
+        val fade = if (g.dead) (1 - g.deadT / 1.2).coerceIn(0.0, 1.0) else 1.0
+        val post = floatArrayOf(fade.toFloat(), (1 + (g.near * 2).toInt()).toFloat(), (dgr * 180).toFloat(), ((g.noclip * g.noclip * 150) + g.flash * 255).toFloat())
+        return MeshFrame(m, u, chunks, tv, n, far, tiles, coarseBuf.copyOf(), ow.tex, ow.sky, ow.skyW, ow.skyH, W, H, post)
+    }
 
     /** City rows: above the horizon the star sky (no ceiling), below it street, sidewalk, grass, hazing into the horizon glow. */
     private fun openRows(ow: OpenWorld, px: IntArray, lp: Lamps, r0: Int, r1: Int, hz: Int, vs: Double, ch: Double, fk: Double, gl: Double, t: Double,
@@ -187,7 +242,7 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
             val y0 = max(0, top); val y1 = min(H - 1, bottom)
             val step = 64.0 / lh; var tpos = (y0 - top) * step
             val style = ow.style(mx, my); val unst = unstable(lv, mx, my)
-            if (rich) {
+            if (overlayOnly) { /* the walls are drawn by the GPU from voxel meshes; only the wall distances (zb) are needed here */ } else if (rich) {
                 val mirror = (sd == 0 && rx > 0) || (sd == 1 && ry < 0)
                 val frac = (if (sd == 0) hy else hx).let { it - floor(it) }
                 val uu = (if (mirror) 64.0 - frac * 64.0 else frac * 64.0) - 0.5; val u0 = floor(uu).toInt(); val fu = ((uu - u0) * 256).toInt(); val ua = u0 and 63; val ub = (u0 + 1) and 63
@@ -454,7 +509,7 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         }
         par(H) { b, r0, r1 ->
             val lp = bands[b]
-            if (ow != null) { openRows(ow, px, lp, r0, r1, hz, vs, ch, fk, gl, t, x, y, dx, dy, plX, plY, d, ts); return@par }
+            if (ow != null) { if (!overlayOnly) openRows(ow, px, lp, r0, r1, hz, vs, ch, fk, gl, t, x, y, dx, dy, plX, plY, d, ts); return@par }
             for (yy in r0 until r1) {
                 val dr = yy - hz
                 if (dr == 0) { for (xx in 0 until W) px[yy * W + xx] = pack(8, 6, 4); continue }
@@ -553,15 +608,17 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         if (rich && ow != null && Settings.atmosphereOn()) { // light shafts (screen-space, towards the sun) and drifting pollen
             val sn = ow.sun!!; val facing = dx * sunDx + dy * sunDy
             val fk2 = ((facing + 0.15) / 1.15).coerceIn(0.0, 1.0)
-            if (fk2 > 0.02) {
+            if (fk2 > 0.02 && !overlayOnly) {
                 val th = atan2(dx * sunDy - dy * sunDx, dx * sunDx + dy * sunDy).coerceIn(-1.45, 1.45)
                 val sxp = (tan(th) / pl + 1) * W / 2; val syp = hz - tan(sunEl) * H * vs
                 val sky = ow.sky; val sw = skyW; val sh = skyH
                 atmo.prepare(px, hz, sxp, syp, sn.shafts * fk2 * fk2, sn.color) { xx, yy -> skyBil(sky, sw, sh, colUf[xx], rowVf[yy]) }
                 par(H) { _, r0, r1 -> atmo.blendRows(px, r0, r1) }
             }
-            if (sn.dust > 0.0) atmo.dust(px, zb, x, y, dx, dy, pl, hz, vs, ch, t, facing, sn.color, sn.dust)
+            if (sn.dust > 0.0) atmo.dust(px, zb, x, y, dx, dy, pl, hz, vs, ch, t, facing, sn.color, sn.dust, overlayOnly)
         }
+
+        if (overlayOnly) { if (hud) drawHud(px, g, others); return } // the GPU applies the post effects itself
 
         // post: vignette, film grain, danger pulse, death fade (rows are split between threads, each with its own grain stream)
         val dgr = max(g.danger * g.danger * (0.5 + 0.5 * sin(t * (5 + 9 * g.danger))), g.halluc * 0.3 * (0.5 + 0.5 * sin(t * 1.9))) // danger pulse; hallucinations breathe red
