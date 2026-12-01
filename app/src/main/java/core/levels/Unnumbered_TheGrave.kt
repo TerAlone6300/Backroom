@@ -20,6 +20,8 @@ object LevelUnnumberedGrave : LevelSpec {
 }
 
 object Graveyard : OpenWorld {
+    override val bakeFrom: Double? get() = 1.2
+    override val gpuMesh: Boolean get() = true // moonlight only, no lamps, plain sky: the voxel meshes draw it as the raycaster does
     // landmarks (far enough from the arrival point, which is at the origin)
     private const val CX = 170; private const val CY = -100; private const val CR = 38.0   // the flooded crater with the sword at its centre
     private const val OX = -150; private const val OY = 70                                  // centre of the mortuary complex (100 x 100)

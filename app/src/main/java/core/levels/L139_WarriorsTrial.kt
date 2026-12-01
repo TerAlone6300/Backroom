@@ -23,6 +23,8 @@ object Level139WarriorsTrial : LevelSpec {
 const val LV_WARRIOR = 139
 
 object Island : OpenWorld {
+    override val bakeFrom: Double? get() = 1.2
+    override val gpuMesh: Boolean get() = true // every lamp is dead; the caves and tunnels are dim() and roofed(), which the mesh path bakes / paints itself
     /** Distance from the island's centre; south (+y) is the beach where you arrive. */
     fun rad(x: Int, y: Int) = hypot(x + 0.5, y + 0.5)
     const val SEA = 50.0        // beyond this you have turned your back on the trial

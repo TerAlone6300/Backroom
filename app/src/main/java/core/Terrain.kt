@@ -10,7 +10,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.AtomicReferenceArray
 import kotlin.math.*
 
-class TerrainBake(private val ow: OpenWorld, private val floorTex: IntArray) {
+class TerrainBake(private val ow: OpenWorld, private val floorTex: IntArray, private val bakeDim: Boolean = false) {
     companion object {
         const val TILE = 4                 // world units per tile side
         const val RES = 64                 // texels per unit in the finest level
@@ -45,6 +45,10 @@ class TerrainBake(private val ow: OpenWorld, private val floorTex: IntArray) {
     }
     private fun slot(cx: Int, cy: Int) = (cx and (RING - 1)) * RING + (cy and (RING - 1))
 
+    /** [bakeDim]: the light factor of the cell (OpenWorld.dim: caves, dark buildings) is multiplied into the colours. The GPU mesh path needs that because its
+     *  fragment shader knows no per-cell light; the CPU raycaster applies dim itself per pixel and must use a bake without it. */
+    private fun dimmed(c: Int, f: Double): Int = if (f >= 1.0) c else pack(((c shr 16 and 255) * f).toInt(), ((c shr 8 and 255) * f).toInt(), ((c and 255) * f).toInt())
+
     /** Bakes one tile: the ground colour of every texel, then its mip levels (box filter). */
     fun build(cx: Int, cy: Int, ver: Int): Tile {
         val base = IntArray(SZ * SZ); val ox = cx * TILE.toDouble(); val oy = cy * TILE.toDouble()
@@ -52,7 +56,8 @@ class TerrainBake(private val ow: OpenWorld, private val floorTex: IntArray) {
             val wy = oy + (j - PAD + 0.5) / RES; val iy = floor(wy).toInt(); val ty = ((wy - iy) * 64).toInt() and 63
             for (i in 0 until SZ) {
                 val wx = ox + (i - PAD + 0.5) / RES; val ix = floor(wx).toInt(); val tx = ((wx - ix) * 64).toInt() and 63
-                base[j * SZ + i] = ow.ground(wx, wy, ix, iy, floorTex[ty * 64 + tx])
+                val gc = ow.ground(wx, wy, ix, iy, floorTex[ty * 64 + tx])
+                base[j * SZ + i] = if (bakeDim) dimmed(gc, ow.dim(ix, iy)) else gc
             }
         }
         val mips = arrayOfNulls<IntArray>(LODS); mips[0] = base
@@ -136,7 +141,8 @@ class TerrainBake(private val ow: OpenWorld, private val floorTex: IntArray) {
         var r = 0; var g = 0; var b = 0; val n = 6
         for (j in 0 until n) for (i in 0 until n) {
             val wx = cx * TILE + (i + 0.5) * TILE / n; val wy = cy * TILE + (j + 0.5) * TILE / n; val ix = floor(wx).toInt(); val iy = floor(wy).toInt()
-            val p = ow.groundFar(wx, wy, ix, iy, floorTex[(((wy - iy) * 64).toInt() and 63) * 64 + (((wx - ix) * 64).toInt() and 63)])
+            val p0 = ow.groundFar(wx, wy, ix, iy, floorTex[(((wy - iy) * 64).toInt() and 63) * 64 + (((wx - ix) * 64).toInt() and 63)])
+            val p = if (bakeDim) dimmed(p0, ow.dim(ix, iy)) else p0
             r += p shr 16 and 255; g += p shr 8 and 255; b += p and 255
         }
         val col = pack(r / (n * n), g / (n * n), b / (n * n))

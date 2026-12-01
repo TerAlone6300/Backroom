@@ -23,7 +23,7 @@ object VoxelMesh {
         fun quad(x0: Double, y0: Double, x1: Double, y1: Double, z0: Double, z1: Double, uA: Double, uB: Double, layer: Int, shade: Double, ht: Int) {
             if (n + 6 > out.size / STRIDE) out = out.copyOf(out.size * 2)
             // corners: bottom-left (x0,y0,z0), bottom-right (x1,y1,z0), top-right (x1,y1,z1), top-left (x0,y0,z1); u runs uA -> uB, v 1 (bottom) -> 0 (top)
-            fun ao(z: Double) = (0.66 + 0.34 * min(1.0, z / ht * 4.5))
+            fun ao(z: Double) = if (!rich) 1.0 else (0.66 + 0.34 * min(1.0, z / ht * 4.5)) // the raycaster darkens the wall foot only in rich (sun) worlds
             fun v(i: Int, x: Double, y: Double, z: Double, u: Double, vv: Double) {
                 val o = (n + i) * STRIDE; out[o] = x.toFloat(); out[o + 1] = y.toFloat(); out[o + 2] = z.toFloat(); out[o + 3] = u.toFloat(); out[o + 4] = vv.toFloat()
                 out[o + 5] = layer.toFloat(); out[o + 6] = (shade * ao(z)).toFloat()
@@ -41,7 +41,8 @@ object VoxelMesh {
                 val nh = if (isWall(lv, nx, ny)) ow.height(nx, ny) else 0
                 if (ht <= nh) continue
                 val nxv = if (side == 0) -1.0 else if (side == 1) 1.0 else 0.0; val nyv = if (side == 2) -1.0 else if (side == 3) 1.0 else 0.0
-                val shade = if (!rich) (if (side >= 2) 0.82 else 1.0) else 0.6 + 0.55 * max(0.0, nxv * sunX + nyv * sunY)
+                val dm = ow.dim(nx, ny) // the cell the face looks onto, as the raycaster takes the cell the ray came from
+                val shade = (if (!rich) (if (side >= 2) 0.82 else 1.0) else 0.6 + 0.55 * max(0.0, nxv * sunX + nyv * sunY)) * dm
                 for (k in nh until ht) {
                     val layer = ow.texIndex(style, ht - 1 - k, ht)   // unit 0 is the top floor
                     when (side) { // u as the raycaster has it: the texture is never mirrored when seen from outside

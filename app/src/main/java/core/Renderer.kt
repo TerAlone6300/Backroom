@@ -53,6 +53,12 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
     private val bakes = HashMap<Int, TerrainBake>()
     private var bake: TerrainBake? = null; private var bakeFrom = 0.0
     private fun bakeFor(lv: Int, ow: OpenWorld, ts: TexSet, x: Double, y: Double): TerrainBake = bakes.getOrPut(lv) { TerrainBake(ow, ts.floor).also { it.prewarm(x, y) } }
+    /** The mesh path's own bake: dim is part of its colours (the shader has no per-cell light), while the raycaster's bake leaves it to the pixel loop. */
+    private val meshBakes = HashMap<Int, TerrainBake>()
+    private fun meshBakeFor(lv: Int, ow: OpenWorld, ts: TexSet, x: Double, y: Double): TerrainBake = meshBakes.getOrPut(lv) { TerrainBake(ow, ts.floor, true).also { it.prewarm(x, y) } }
+    /** What the sky looks like under rock (tunnels, caves: OpenWorld.roofed): one flat colour, same size as the world's sky so the presenters swap it like any sky. */
+    private val roofSkies = HashMap<OpenWorld, IntArray>()
+    private fun roofSky(ow: OpenWorld): IntArray = roofSkies.getOrPut(ow) { IntArray(ow.skyW * ow.skyH).also { java.util.Arrays.fill(it, ow.roofColor) } }
 
     /** body(band, from, to) over [0, n) in `nt` slices; the last slice runs on the calling thread. */
     /** Stops the worker threads. Call it when this Renderer is replaced (the frame size changed). */
@@ -102,8 +108,9 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         val lv = g.level; val spec = levelSpec(lv); val ow = spec.world ?: return null
         if (!ow.gpuMesh || !Settings.filterOn() || ow.bakeFrom == null) return null
         val d = levelDef(lv); val ts = texOf(lv); val x = g.x; val y = g.y
-        val bk = bakeFor(lv, ow, ts, x, y); bk.update(x, y)
+        val bk = meshBakeFor(lv, ow, ts, x, y); bk.update(x, y)
         val sn = ow.sun
+        val sky = if (ow.roofed(floor(x).toInt(), floor(y).toInt())) roofSky(ow) else ow.sky // the raycaster paints rock overhead instead of the sky there
         val cc = chunkCaches.getOrPut(lv) { ChunkCache(ow, lv).also { c -> c.rich = sn != null; c.sunX = if (sn != null) cos(sn.azimuth) else 0.0; c.sunY = if (sn != null) sin(sn.azimuth) else 0.0; c.prewarm(x, y) } }
         val chunks = cc.visible(x, y, 72.0)
         val dx = cos(g.a); val dy = sin(g.a); val pl = tan(Math.toRadians(Settings.fov.toDouble()) / 2.0); val vs = 0.66 / pl; val hz = horizon(g)
@@ -134,7 +141,7 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         val dgr = max(g.danger * g.danger * (0.5 + 0.5 * sin(t * (5 + 9 * g.danger))), g.halluc * 0.3 * (0.5 + 0.5 * sin(t * 1.9)))
         val fade = if (g.dead) (1 - g.deadT / 1.2).coerceIn(0.0, 1.0) else 1.0
         val post = floatArrayOf(fade.toFloat(), (1 + (g.near * 2).toInt()).toFloat(), (dgr * 180).toFloat(), ((g.noclip * g.noclip * 150) + g.flash * 255).toFloat())
-        return MeshFrame(m, u, chunks, tv, n, far, tiles, coarseBuf.copyOf(), ow.tex, ow.sky, ow.skyW, ow.skyH, W, H, post)
+        return MeshFrame(m, u, chunks, tv, n, far, tiles, coarseBuf.copyOf(), ow.tex, sky, ow.skyW, ow.skyH, W, H, post)
     }
 
     /** City rows: above the horizon the star sky (no ceiling), below it street, sidewalk, grass, hazing into the horizon glow. */
@@ -505,7 +512,7 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
                 }
             } else rich = false
             val bf = ow.bakeFrom
-            if (bf != null && Settings.filterOn()) { bake = bakeFor(g.level, ow, ts, x, y).also { it.update(x, y) }; bakeFrom = bf } else bake = null
+            if (bf != null && Settings.filterOn() && !overlayOnly) { bake = bakeFor(g.level, ow, ts, x, y).also { it.update(x, y) }; bakeFrom = bf } else bake = null // overlay only: the GPU has its own bake (meshBakeFor)
         }
         par(H) { b, r0, r1 ->
             val lp = bands[b]
