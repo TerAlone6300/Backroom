@@ -72,6 +72,11 @@ bool VkFramePresenter::init(const std::vector<const char*>& platformExts, Surfac
         fi.layers = 1;
         VK_TRY(fn_.CreateFramebuffer(device_, &fi, nullptr, &framebuffers_[i]), "vkCreateFramebuffer");
     }
+    {   // the voxel-mesh path is optional: a device that cannot do it still shows CPU frames
+        const std::string saved = error_;
+        meshOk_ = createMesh();
+        if (!meshOk_) { destroyMesh(); error_ = saved; LOGW("voxel-mesh path not available on this device"); }
+    }
     ready_ = true;
     LOGI("Vulkan ready on %s, swapchain %ux%u", deviceName_.c_str(), extent_.width, extent_.height);
     return true;
@@ -543,6 +548,7 @@ bool VkFramePresenter::createSwapchain(uint32_t viewW, uint32_t viewH) {
 }
 
 void VkFramePresenter::destroySwapchain(bool keepHandle) {
+    destroyMeshTargets();  // the mesh framebuffers point at these swapchain images
     for (VkFramebuffer f : framebuffers_) if (f) fn_.DestroyFramebuffer(device_, f, nullptr);
     for (VkImageView v : views_) if (v) fn_.DestroyImageView(device_, v, nullptr);
     for (VkSemaphore s : renderDone_) if (s) fn_.DestroySemaphore(device_, s, nullptr);
@@ -707,6 +713,7 @@ void VkFramePresenter::destroy() {
     ready_ = false;
     if (device_ != VK_NULL_HANDLE) {
         fn_.DeviceWaitIdle(device_);
+        destroyMesh();
         auto freeStaging = [&](Staging& s) {
             if (s.mapped) fn_.UnmapMemory(device_, s.mem);
             if (s.buf) fn_.DestroyBuffer(device_, s.buf, nullptr);
