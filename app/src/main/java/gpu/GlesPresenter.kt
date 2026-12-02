@@ -179,7 +179,7 @@ class GlesPresenter(private val surface: Surface, private val w: Int, private va
     private fun meshTexParams(target: Int, minFilter: Int, wrapS: Int, wrapT: Int) {
         GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_MIN_FILTER, minFilter); GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
         GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_WRAP_S, wrapS); GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_WRAP_T, wrapT)
-        GLES20.glTexParameteri(target, GLES30.GL_TEXTURE_SWIZZLE_R, GLES20.GL_BLUE); GLES20.glTexParameteri(target, GLES30.GL_TEXTURE_SWIZZLE_B, GLES20.GL_RED)
+        GLES20.glTexParameteri(target, GLES30.GL_TEXTURE_SWIZZLE_R, GLES30.GL_BLUE); GLES20.glTexParameteri(target, GLES30.GL_TEXTURE_SWIZZLE_B, GLES30.GL_RED)
     }
 
     private fun meshAttribs() {
