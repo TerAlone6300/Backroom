@@ -140,7 +140,8 @@ Khung hình mặc định ở 1080p (1920×1080). Có thể đổi trong Options
 - **FPS Limit & VSync** (Options → GRAPHICS): FPS Limit 30 / 60 / 90 / 120 / 144 / 240 / Ultimate (không giới hạn). VSync ON dùng FIFO (khóa theo màn hình); OFF dùng MAILBOX rồi IMMEDIATE khi driver hỗ trợ. Đổi VSync sẽ tạo lại presenter. FPS Limit áp dụng bằng sleep trên vòng lặp game, hoạt động cùng VSync.
 - **Quality** Low / Medium / High (kiểu Sodium): Low = ít bước DDA/sprite hơn, tắt grain/glitch/gợn nước; Medium cân bằng; High đủ fidelity. GLES đọc `scene.glsl` lúc chạy; sau khi sửa GLSL chạy `app/src/main/cpp/shaders/compile_shaders.sh` để cập nhật SPIR-V Vulkan.
 
-Bốn level thế giới mở (City, Island, Graveyard và Hortus Aeturnus) có mặt đất và tòa nhà được sinh bằng mã riêng, chưa chuyển sang shader, nên ở đó CPU vẫn vẽ khung hình rồi đưa lên GPU để phóng to.
+Bốn level thế giới mở (City, Island, Graveyard và Hortus Aeturnus) có mặt đất và tòa nhà được sinh bằng mã riêng. Từ **Quality Medium** trở lên, GPU vẽ chúng từ lưới voxel (`core/VoxelMesh.kt`, `assets/shaders/mesh.glsl`, cả GLES lẫn Vulkan); sprite và HUD vẫn do CPU vẽ rồi chồng lên. Ở Low, CPU vẫn vẽ khung hình rồi đưa lên GPU để phóng to.
+- **Lamp Light** Off / On / Even (Options → GRAPHICS, cạnh VSync): ánh sáng đèn đường của City trên lưới voxel. On = mỗi điểm chỉ sáng theo đèn gần nhất, giống raycaster; Even = bốn đèn quanh điểm được phối đều nên ánh sáng không bị đứt ở chỗ hai đèn khác độ sáng; Off = City do raycaster CPU vẽ như trước. Đèn chớp, đèn pin, cửa sổ phát sáng và tường noclip đều có trong shader. Sau khi sửa `mesh.glsl` chạy `compile_shaders.sh`; kiểm thử bằng `tools/scene-test/run-mesh.sh` (GLES) và `run-vk-mesh.sh` (Vulkan phần mềm) với dump từ `MeshDump.kt`.
 
 Nếu backend được chọn không khởi động được, trò chơi tự quay về Canvas và Options hiển thị lý do.
 

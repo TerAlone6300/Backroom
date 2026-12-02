@@ -6,7 +6,7 @@ package com.backrooms.game
 class MeshFrame(
     /** View-projection matrix, column-major ([OpenCamera.matrix]). */
     val matrix: FloatArray,
-    /** 32 floats: the 8 vec4 uniforms of mesh.glsl. */
+    /** [UNIFORMS] floats: the 68 vec4 uniforms of mesh.glsl (frame, lamp parameters, the lamp window). */
     val uniforms: FloatArray,
     /** Wall meshes of the chunks round the player. */
     val chunks: List<ChunkMesh>,
@@ -26,7 +26,9 @@ class MeshFrame(
     val post: FloatArray,
 ) {
     companion object {
-        const val UNIFORMS = 32
+        const val UNIFORMS = 68 * 4           // mesh.glsl NU, vk_core.h kMeshUniformFloats
+        const val LAMP_R = 7; const val LAMP_W = 2 * LAMP_R + 1   // the lamp window: LAMP_W x LAMP_W lamps round the player
+        const val LAMPS = 11 * 4              // index of the first lamp brightness in the uniforms
         const val GPU_TILE_RING = 8
         fun layerOf(cx: Int, cy: Int) = (cx and (GPU_TILE_RING - 1)) * GPU_TILE_RING + (cy and (GPU_TILE_RING - 1))
     }

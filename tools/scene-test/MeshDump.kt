@@ -1,6 +1,6 @@
 // MeshDump.kt - writes a Hortus Aeturnus frame as voxel meshes (what the GPU gets) plus the CPU raycaster frame next to it, for tools/scene-test/gles-mesh-test.cpp.
 //   kotlinc app/src/main/java/core/*.kt app/src/main/java/core/levels/*.kt tools/scene-test/MeshDump.kt -include-runtime -d meshdump.jar
-//   java -cp meshdump.jar MeshDumpKt /tmp/mesh.dump 0.3 [level [x y]]   (writes /tmp/mesh.dump and /tmp/mesh.dump.cpu.png; default level 414 near (40, 40))
+//   java -cp meshdump.jar MeshDumpKt /tmp/mesh.dump 0.3 [level [x y [lampMode]]]   (writes /tmp/mesh.dump and /tmp/mesh.dump.cpu.png; default level 414 near (40, 40))
 //   tools/scene-test/run-mesh.sh /tmp/mesh.dump /tmp/mesh.ppm  (draws it with mesh.glsl on Mesa GLES; compare with the .cpu.png)
 import com.backrooms.game.*
 import java.io.*
@@ -12,6 +12,7 @@ import java.awt.image.BufferedImage
 fun main(args: Array<String>) {
     val out = args[0]; val ang = args[1].toDouble(); val lv = args.getOrNull(2)?.toInt() ?: 414
     Settings.putQuality(Settings.Q_HIGH)
+    args.getOrNull(5)?.toIntOrNull()?.let { Settings.putGpuLamps(it) } // lamp light of the lamp-lit worlds: 0 off, 1 on, 2 even (default)
     val r = Renderer(); val W = r.W; val H = r.H
     val g = Game(); g.enter(lv)
     if (args.size >= 5) { g.x = args[3].toDouble(); g.y = args[4].toDouble() }

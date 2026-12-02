@@ -35,14 +35,14 @@ object VoxelMesh {
         for (iy in cy * CHUNK until (cy + 1) * CHUNK) for (ix in cx * CHUNK until (cx + 1) * CHUNK) {
             if (!isWall(lv, ix, iy)) continue
             val ht = ow.height(ix, iy); if (ht <= 0) continue
-            val style = ow.style(ix, iy)
+            val style = ow.style(ix, iy); val cold = if (unstable(lv, ix, iy)) -1.0 else 1.0 // a wall that is not solid (noclip): the shader gives it the cold, wobbling look through a negative shade
             for (side in 0 until 4) { // 0: west (-x)  1: east (+x)  2: south (-y)  3: north (+y)
                 val nx = ix + (if (side == 0) -1 else if (side == 1) 1 else 0); val ny = iy + (if (side == 2) -1 else if (side == 3) 1 else 0)
                 val nh = if (isWall(lv, nx, ny)) ow.height(nx, ny) else 0
                 if (ht <= nh) continue
                 val nxv = if (side == 0) -1.0 else if (side == 1) 1.0 else 0.0; val nyv = if (side == 2) -1.0 else if (side == 3) 1.0 else 0.0
                 val dm = ow.dim(nx, ny) // the cell the face looks onto, as the raycaster takes the cell the ray came from
-                val shade = (if (!rich) (if (side >= 2) 0.82 else 1.0) else 0.6 + 0.55 * max(0.0, nxv * sunX + nyv * sunY)) * dm
+                val shade = (if (!rich) (if (side >= 2) 0.82 else 1.0) else 0.6 + 0.55 * max(0.0, nxv * sunX + nyv * sunY)) * dm * cold
                 for (k in nh until ht) {
                     val layer = ow.texIndex(style, ht - 1 - k, ht)   // unit 0 is the top floor
                     when (side) { // u as the raycaster has it: the texture is never mirrored when seen from outside

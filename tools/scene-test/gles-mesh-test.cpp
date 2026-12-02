@@ -21,7 +21,7 @@ int main(int argc, char** argv) {
     std::vector<uint8_t> file = readFile(argv[1]); Reader r{file.data()};
     if (r.get<int32_t>() != 0x4853454D) { std::fprintf(stderr, "bad dump\n"); return 2; }
     int W = r.get<int32_t>(), H = r.get<int32_t>();
-    const float* mat = r.f32(16); const float* uni = r.f32(32);
+    const float* mat = r.f32(16); const float* uni = r.f32(kMeshUniforms);
     int nAtlas = r.get<int32_t>(); const uint32_t* atlas = r.u32(size_t(nAtlas) * 4096);
     int skyW = r.get<int32_t>(), skyH = r.get<int32_t>(); const uint32_t* sky = r.u32(size_t(skyW) * skyH);
     const uint32_t* coarse = r.u32(4096);
@@ -95,8 +95,8 @@ int main(int argc, char** argv) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     GLuint emptyVao; glGenVertexArrays(1, &emptyVao);
 
-    float u[32]; std::memcpy(u, uni, sizeof u); u[29] = float(W); u[30] = float(H);
-    glUniformMatrix4fv(glGetUniformLocation(prog, "uVP"), 1, GL_FALSE, mat); glUniform4fv(glGetUniformLocation(prog, "uP"), 8, u);
+    float u[kMeshUniforms]; std::memcpy(u, uni, sizeof u); u[29] = float(W); u[30] = float(H);
+    glUniformMatrix4fv(glGetUniformLocation(prog, "uVP"), 1, GL_FALSE, mat); glUniform4fv(glGetUniformLocation(prog, "uP"), kMeshUniforms / 4, u);
     GLint kindLoc = glGetUniformLocation(prog, "uKind");
     glViewport(0, 0, W, H); glClearColor(0, 0, 0, 1); glClearDepthf(1.0f); glDepthMask(GL_TRUE); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glDisable(GL_CULL_FACE);

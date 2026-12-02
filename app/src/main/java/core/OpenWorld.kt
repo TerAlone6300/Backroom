@@ -26,8 +26,10 @@ interface OpenWorld {
     /** Ground colour at (wx, wy) in cell (ix, iy); `base` is the grain taken from the level's floor texture. */
     fun ground(wx: Double, wy: Double, ix: Int, iy: Int, base: Int): Int
     /** True when the GPU may draw this world from voxel meshes (VoxelMesh) and baked ground (TerrainBake) instead of the CPU raycaster. Needs [bakeFrom], a flat light (no lamps on the ground) and a sun-lit or plain sky.
-     *  [dim] (baked into wall vertices and ground colours) and [roofed] (flat rock colour instead of the sky) are covered; lamp pools (LevelDef lamps, the lantern) are not, so a world lit by lamps stays on the raycaster. */
+     *  [dim] (baked into wall vertices and ground colours) and [roofed] (flat rock colour instead of the sky) are covered, and so are lamps when the world says [litByLamps] (Settings.gpuLamps). */
     val gpuMesh: Boolean get() = false
+    /** True when lamps light this world (LevelDef period / falloff / ambient, the level's flicker): the mesh shader then lights ground and walls from the lamps round the player. */
+    val litByLamps: Boolean get() = false
     /** From this distance (world units) the renderer reads the ground from [TerrainBake] (baked on the CPU) instead of calling [ground] per pixel; null = never. */
     val bakeFrom: Double? get() = null
     /** Changes whenever [ground] changes while the game runs (e.g. a path opens): baked tiles of an older version are rebuilt. */

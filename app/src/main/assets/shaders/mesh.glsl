@@ -6,11 +6,17 @@
 // uP[] is the uniform block built by Renderer.buildMesh (MeshFrame.uniforms):
 //  0: viewW viewH camX camY      1: camH vs hz pl          2: dirX dirY planeX planeY   3: gl fogK hazeK light
 //  4: tint.rgb sunAz(-99 none)   5: hazeColor.rgb rich     6: sunColor.rgb skyH         7: skyW viewportW viewportH -
+//  8: lamp0 1/period falloff ambient     9: lampKx0 lampKy0 lampMode lantern     10: period maskBase time -
+//  11..67: brightness of the 15 x 15 lamps round the player (row-major, one float each, lamp (lampKx0 + i, lampKy0 + j) at index j * 15 + i)
+//  lampMode 0: flat light (uP[3].w); 1: every point is lit by its nearest lamp, as the raycaster does; 2: the four lamps round the point are blended evenly.
+//  maskBase > 0: the atlas holds that many wall layers followed by the same number of glow masks (white = lit window texel, which does not follow the lamps).
+//  A negative vertex shade marks a wall that is not solid (noclip): cold tint and a wobbling texture, as the raycaster draws it.
+#define NU 68
 #ifdef VULKAN
 #define LOC(n) layout(location = n)
 layout(std140, set = 0, binding = 0) uniform U {
     mat4 uVP;
-    vec4 uP[8];
+    vec4 uP[NU];
     vec4 uPost;      // fade, grain amplitude, red pulse (0..255), flash (0..255)
     ivec4 uSeedV;    // x: grain seed, changes every frame
 };
@@ -23,7 +29,7 @@ precision highp sampler2D;
 precision highp sampler2DArray;
 #define LOC(n)
 uniform mat4 uVP;
-uniform vec4 uP[8];
+uniform vec4 uP[NU];
 uniform int uKind;
 uniform vec4 uPost;      // fade, grain amplitude, red pulse (0..255), flash (0..255)
 uniform int uSeed;       // grain seed, changes every frame
@@ -97,6 +103,32 @@ vec3 hazeAt(float ang) {
     return mix(hs, uP[6].xyz, sd * sd * sd * sd * 0.3);
 }
 
+// ---- light of the lamps (Renderer.lightAt): ambient + the lamp's pool, lamps on a lattice of `period` cells ----
+float lampBright(int kx, int ky) {                      // flicker of lamp (kx, ky); outside the 15 x 15 window a plain lamp
+    int i = kx - int(uP[9].x), j = ky - int(uP[9].y);
+    if (i < 0 || j < 0 || i >= 15 || j >= 15) return 1.0;
+    int n = j * 15 + i;
+    return uP[11 + (n >> 2)][n & 3];
+}
+float lampLight(ivec2 k, vec2 w) {                      // what lamp k gives at w: ambient + pool
+    vec2 o = w - (vec2(k) * uP[10].x + uP[8].x);
+    return uP[8].w + lampBright(k.x, k.y) / (1.0 + dot(o, o) * uP[8].z);
+}
+float lightAt(vec2 w) {
+    if (uP[9].z < 0.5) return uP[3].w;                  // no lamps: flat light (ambient x flicker)
+    vec2 f = (w - uP[8].x) * uP[8].y;
+    float l;
+    if (uP[9].z < 1.5) {
+        l = lampLight(ivec2(floor(f + 0.5)), w);        // nearest lamp only: the raycaster's look, with its seams where two lamps differ
+    } else {                                            // even blend: smoothstep weights of the four lamps round w, so the light never jumps
+        ivec2 k0 = ivec2(floor(f)); vec2 t = f - vec2(k0); t = t * t * (3.0 - 2.0 * t);
+        l = (1.0 - t.x) * (1.0 - t.y) * lampLight(k0, w) + t.x * (1.0 - t.y) * lampLight(k0 + ivec2(1, 0), w)
+          + (1.0 - t.x) * t.y * lampLight(k0 + ivec2(0, 1), w) + t.x * t.y * lampLight(k0 + ivec2(1, 1), w);
+    }
+    if (uP[9].w > 0.0) { vec2 o = w - uP[0].zw; l += uP[9].w / (1.0 + dot(o, o) * 0.35); }   // the player's lantern
+    return l * uP[3].x;
+}
+
 void main() {
     if (uKind == 3) {                                   // sky: azimuth per pixel column, elevation per pixel row, like the raycaster
         vec2 vp = uP[7].yz;
@@ -129,16 +161,29 @@ void main() {
         return;
     }
     float d = 1.0 / gl_FragCoord.w;                     // depth along the view direction (what the raycaster calls pp / rd)
-    vec3 col; float k;
+    vec3 col; float k; bool cold = false;
     float fog = 1.0 / (1.0 + d * d * uP[3].y);
     if (uKind == 0) {
-        col = texture(uAtlas, vUVL).rgb;
-        k = uP[3].w * fog * vShade;                     // light * fog * (sun side light x darker wall foot)
+        vec3 uvl = vUVL;
+        cold = vShade < 0.0;
+        if (cold) {                                     // not solid: the texture wobbles sideways (4 texels, per screen row and time)
+            vec2 vp = uP[7].yz;
+            float fy = floor(rowFromTop(vp.y) * uP[0].y / vp.y);
+            uvl.x = clamp(uvl.x + sin(uP[10].z * 11.0 + fy * 0.25) * (4.0 / 64.0), 0.0, 1.0);
+        }
+        float sh = abs(vShade);
+        col = texture(uAtlas, uvl).rgb;
+        k = lightAt(vWorld.xy) * fog * sh;              // light * fog * (sun side light x darker wall foot)
+        if (uP[10].y > 0.5) {                           // lit windows glow: they dim with distance but not with the lamps
+            float em = texture(uAtlas, vec3(uvl.xy, uvl.z + uP[10].y)).r;
+            k = mix(k, (0.45 + 0.55 * fog) * sh, em);
+        }
     } else {
         col = (uKind == 1) ? texture(uTiles, vUVL).rgb : texture(uCoarse, vWorld.xy / 256.0).rgb;
-        k = uP[3].w * fog * 0.95;
+        k = lightAt(vWorld.xy) * fog * 0.95;
     }
-    col *= k * uP[4].xyz;
+    col *= min(k, 2.5) * uP[4].xyz;                     // the raycaster never lights beyond 2.5
+    if (cold) col = vec3(col.r * 0.75, col.g + 25.0 / 255.0, col.b + 60.0 / 255.0);
     float ha = 1.0 - 1.0 / (1.0 + d * d * uP[3].z);
     float ang = atan(vWorld.y - uP[0].w, vWorld.x - uP[0].z);
     col = mix(col, hazeAt(ang), ha);

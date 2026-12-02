@@ -39,6 +39,9 @@
     X(CmdBindVertexBuffers) X(CmdPushConstants)                                                                    \
     X(DestroySemaphore) X(CreateFence) X(DestroyFence) X(WaitForFences) X(ResetFences)
 
+/** Floats of the mesh uniform block `uP` (assets/shaders/mesh.glsl NU vec4s); core/MeshFrame.kt UNIFORMS is the same number. */
+constexpr int kMeshUniformFloats = 68 * 4;
+
 class VkFramePresenter {
 public:
     /** Creates the VkSurfaceKHR for an already-created instance. Returns VK_NULL_HANDLE on failure. */
@@ -79,7 +82,7 @@ public:
      */
     struct MeshInput {
         const float* matrix = nullptr;    // 16 floats, column-major view-projection
-        const float* uniforms = nullptr;  // 32 floats (8 vec4), see mesh.glsl; [29] and [30] are filled in here with the view size
+        const float* uniforms = nullptr;  // kMeshUniformFloats floats (68 vec4: frame, lamp parameters, lamp window), see mesh.glsl; [29] and [30] are filled in here with the view size
         const float* post = nullptr;      // 4 floats: fade, grain amplitude, red pulse, flash
         int atlasVersion = 0, atlasLayers = 0;
         const uint32_t* atlas = nullptr;  // atlasLayers x 64 x 64; non-null only when the atlas has to be (re)uploaded

@@ -22,6 +22,10 @@ object Level11TheCity : LevelSpec {
  *  Lots hold towers of 2..10 floors (a third solid, the rest hollow shells with a door), parks with trees, squares with a monument.
  *  Above: a star sky with a moon, clouds lit from below and a far skyline that goes on for ever. */
 object City : OpenWorld {
+    // The street lamps and dark buildings are in the GPU mesh shader too (Settings.gpuLamps); with it off the city is drawn by the raycaster alone, as before.
+    override val bakeFrom: Double? get() = if (Settings.gpuLamps != Settings.LAMPS_OFF) 1.2 else null
+    override val gpuMesh: Boolean get() = Settings.gpuLamps != Settings.LAMPS_OFF
+    override val litByLamps: Boolean get() = true
     private fun vn(x: Double, y: Double, s: Int, wrap: Int): Double { // smooth value noise, tiles every `wrap` cells along x
         val xi = floor(x).toInt(); val yi = floor(y).toInt(); val fx = x - xi; val fy = y - yi
         val x0 = Math.floorMod(xi, wrap); val x1 = Math.floorMod(xi + 1, wrap)

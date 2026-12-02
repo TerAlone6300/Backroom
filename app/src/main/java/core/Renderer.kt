@@ -58,6 +58,14 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
     private fun meshBakeFor(lv: Int, ow: OpenWorld, ts: TexSet, x: Double, y: Double): TerrainBake = meshBakes.getOrPut(lv) { TerrainBake(ow, ts.floor, true).also { it.prewarm(x, y) } }
     /** What the sky looks like under rock (tunnels, caves: OpenWorld.roofed): one flat colour, same size as the world's sky so the presenters swap it like any sky. */
     private val roofSkies = HashMap<OpenWorld, IntArray>()
+    /** The wall atlas the GPU gets: [OpenWorld.tex] and, when some texels glow (alpha 0xFE: lit windows), a second half of masks (white = glowing texel) so the shader keeps them out of the lamp light. [maskBase] = layers before the masks (0 = no masks). */
+    private class MeshAtlas(val layers: Array<IntArray>, val maskBase: Int)
+    private val meshAtlases = HashMap<OpenWorld, MeshAtlas>()
+    private fun meshAtlas(ow: OpenWorld): MeshAtlas = meshAtlases.getOrPut(ow) {
+        val tex = ow.tex; val n = tex.size
+        if (tex.none { l -> l.any { (it ushr 24) == 0xFE } }) MeshAtlas(tex, 0)
+        else MeshAtlas(Array(n * 2) { i -> if (i < n) tex[i] else IntArray(4096) { j -> if ((tex[i - n][j] ushr 24) == 0xFE) -1 else 0xFF000000.toInt() } }, n)
+    }
     private fun roofSky(ow: OpenWorld): IntArray = roofSkies.getOrPut(ow) { IntArray(ow.skyW * ow.skyH).also { java.util.Arrays.fill(it, ow.roofColor) } }
 
     /** body(band, from, to) over [0, n) in `nt` slices; the last slice runs on the calling thread. */
@@ -107,6 +115,8 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
     fun buildMesh(g: Game, t: Double): MeshFrame? {
         val lv = g.level; val spec = levelSpec(lv); val ow = spec.world ?: return null
         if (!ow.gpuMesh || !Settings.filterOn() || ow.bakeFrom == null) return null
+        val lampMode = if (ow.litByLamps) Settings.gpuLamps else 0 // 0 = flat light, 1 = nearest lamp, 2 = lamps blended evenly (mesh.glsl lightAt)
+        if (lampMode > 0 && spec.zones) return null                  // blackout zones are not in the shader: the raycaster draws those worlds
         val d = levelDef(lv); val ts = texOf(lv); val x = g.x; val y = g.y
         val bk = meshBakeFor(lv, ow, ts, x, y); bk.update(x, y)
         val sn = ow.sun
@@ -124,6 +134,17 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         val hc = ow.haze; u[20] = ((hc shr 16) and 255) / 255f; u[21] = ((hc shr 8) and 255) / 255f; u[22] = (hc and 255) / 255f; u[23] = if (sn != null) 1f else 0f
         val sc = sn?.color ?: 0xFFFFFF; u[24] = ((sc shr 16) and 255) / 255f; u[25] = ((sc shr 8) and 255) / 255f; u[26] = (sc and 255) / 255f; u[27] = ow.skyH.toFloat()
         u[28] = ow.skyW.toFloat()
+        val at = meshAtlas(ow)
+        u[32] = d.lamp0.toFloat(); u[33] = d.ip.toFloat(); u[34] = d.falloff.toFloat(); u[35] = d.ambient.toFloat()
+        u[38] = lampMode.toFloat(); u[39] = d.lantern.toFloat(); u[40] = d.period.toFloat(); u[41] = at.maskBase.toFloat(); u[42] = t.toFloat()
+        if (lampMode > 0) { // flicker (and the stutter near entities) of the lamps round the player, worked out here: a shader cannot
+            this.spec = spec; zonesOn = false; for (b in bands) b.zx = Int.MIN_VALUE
+            frame++; lpx = x; lpy = y; lant = d.lantern; pres = g.presence
+            val kx0 = floor((x - d.lamp0) * d.ip + 0.5).toInt() - MeshFrame.LAMP_R; val ky0 = floor((y - d.lamp0) * d.ip + 0.5).toInt() - MeshFrame.LAMP_R
+            u[36] = kx0.toFloat(); u[37] = ky0.toFloat()
+            val l0 = bands[0]
+            for (j in 0 until MeshFrame.LAMP_W) for (i in 0 until MeshFrame.LAMP_W) u[MeshFrame.LAMPS + j * MeshFrame.LAMP_W + i] = l0.at(lv, kx0 + i, ky0 + j, t).toFloat()
+        }
         val tiles = bk.snapshot(x, y, TerrainBake.RADIUS + 4.0)
         val tv = FloatArray(tiles.size * 6 * VoxelMesh.STRIDE); var n = 0
         val u0 = TerrainBake.PAD.toFloat() / TerrainBake.SZ; val u1 = (TerrainBake.PAD + TerrainBake.TILE * TerrainBake.RES).toFloat() / TerrainBake.SZ
@@ -141,7 +162,7 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         val dgr = max(g.danger * g.danger * (0.5 + 0.5 * sin(t * (5 + 9 * g.danger))), g.halluc * 0.3 * (0.5 + 0.5 * sin(t * 1.9)))
         val fade = if (g.dead) (1 - g.deadT / 1.2).coerceIn(0.0, 1.0) else 1.0
         val post = floatArrayOf(fade.toFloat(), (1 + (g.near * 2).toInt()).toFloat(), (dgr * 180).toFloat(), ((g.noclip * g.noclip * 150) + g.flash * 255).toFloat())
-        return MeshFrame(m, u, chunks, tv, n, far, tiles, coarseBuf.copyOf(), ow.tex, sky, ow.skyW, ow.skyH, W, H, post)
+        return MeshFrame(m, u, chunks, tv, n, far, tiles, coarseBuf.copyOf(), at.layers, sky, ow.skyW, ow.skyH, W, H, post)
     }
 
     /** City rows: above the horizon the star sky (no ceiling), below it street, sidewalk, grass, hazing into the horizon glow. */

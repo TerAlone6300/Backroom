@@ -53,6 +53,7 @@ object Store {
                 p.getProperty("fpsLimit")?.toIntOrNull()?.let { Settings.putFpsLimit(it) }
                 p.getProperty("vsync")?.let { Settings.putVsync(it == "1" || it.equals("true", ignoreCase = true)) }
                 p.getProperty("quality")?.toIntOrNull()?.let { Settings.putQuality(it) }
+                p.getProperty("gpuLamps")?.toIntOrNull()?.let { Settings.putGpuLamps(it) }
                 val legacy = p.getProperty("ids") != "2"
                 p.getProperty("found")?.split(",")?.forEach { s -> s.trim().toIntOrNull()?.let { Progress.load(if (legacy) legacyId(it) else it) } }
             }
@@ -66,7 +67,7 @@ object Store {
                 setProperty("fov", Settings.fov.toString()); setProperty("fog", Settings.fog.toString()); setProperty("renderer", Settings.renderer.toString()); setProperty("frame", Settings.frameH.toString())
                 setProperty("lang", I18n.lang)
                 setProperty("fpsLimit", Settings.fpsLimit.toString()); setProperty("vsync", if (Settings.vsync) "1" else "0")
-                setProperty("quality", Settings.quality.toString())
+                setProperty("quality", Settings.quality.toString()); setProperty("gpuLamps", Settings.gpuLamps.toString())
                 setProperty("ids", "2"); setProperty("found", Progress.all().joinToString(","))
             })
         }

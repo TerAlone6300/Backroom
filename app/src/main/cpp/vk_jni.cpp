@@ -83,11 +83,11 @@ JNIEXPORT jint JNICALL Java_com_backrooms_game_VkNative_presentMesh(
     jfloatArray tileVerts, jint tileVertCount, jfloatArray farVerts, jintArray overlay, jint viewW, jint viewH) {
     auto* hd = reinterpret_cast<Handle*>(handle);
     if (!hd || !matrix || !uniforms || !post || !coarse || !farVerts) return 0;
-    float mat[16], uni[32], pst[4], far[6 * 7];
+    float mat[16], uni[kMeshUniformFloats], pst[4], far[6 * 7];
     static thread_local uint32_t coarseBuf[64 * 64];
-    if (env->GetArrayLength(matrix) < 16 || env->GetArrayLength(uniforms) < 32 || env->GetArrayLength(post) < 4 || env->GetArrayLength(coarse) < 64 * 64 || env->GetArrayLength(farVerts) < 6 * 7) return 0;
+    if (env->GetArrayLength(matrix) < 16 || env->GetArrayLength(uniforms) < kMeshUniformFloats || env->GetArrayLength(post) < 4 || env->GetArrayLength(coarse) < 64 * 64 || env->GetArrayLength(farVerts) < 6 * 7) return 0;
     env->GetFloatArrayRegion(matrix, 0, 16, mat);
-    env->GetFloatArrayRegion(uniforms, 0, 32, uni);
+    env->GetFloatArrayRegion(uniforms, 0, kMeshUniformFloats, uni);
     env->GetFloatArrayRegion(post, 0, 4, pst);
     env->GetFloatArrayRegion(farVerts, 0, 6 * 7, far);
     env->GetIntArrayRegion(coarse, 0, 64 * 64, reinterpret_cast<jint*>(coarseBuf));

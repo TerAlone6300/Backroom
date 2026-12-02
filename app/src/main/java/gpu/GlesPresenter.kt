@@ -275,7 +275,7 @@ class GlesPresenter(private val surface: Surface, private val w: Int, private va
         GLES30.glBindVertexArray(dynVao[1]); GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, dynVbo[1]); uploadVerts(frame.farVerts, 6, GLES20.GL_DYNAMIC_DRAW)
 
         val u = frame.uniforms.copyOf(); u[29] = viewW.toFloat(); u[30] = viewH.toFloat()
-        GLES20.glUniformMatrix4fv(uVP, 1, false, frame.matrix, 0); GLES20.glUniform4fv(uP, 8, u, 0)
+        GLES20.glUniformMatrix4fv(uVP, 1, false, frame.matrix, 0); GLES20.glUniform4fv(uP, MeshFrame.UNIFORMS / 4, u, 0)
         GLES20.glViewport(0, 0, viewW, viewH); GLES20.glClearColor(0f, 0f, 0f, 1f); GLES20.glClearDepthf(1f)
         GLES20.glDepthMask(true); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT); GLES20.glDisable(GLES20.GL_CULL_FACE)
         // sky everywhere, then far ground, baked tiles (nudged forward so they win over the far plane), then walls

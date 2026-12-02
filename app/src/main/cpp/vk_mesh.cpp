@@ -27,7 +27,7 @@ constexpr uint64_t kAcquireTimeoutNs = 100000000ull;
 constexpr uint32_t kTileSz = 272, kTileLods = 4, kTileLayers = 64;  // = TerrainBake.SZ / LODS and MeshFrame.GPU_TILE_RING^2
 constexpr uint32_t kAtlasMips = 7;                                  // 64 x 64 down to 1 x 1
 constexpr uint32_t kVertBytes = 28;                                 // x y z u v layer shade
-constexpr VkDeviceSize kUboBytes = 224;                             // mat4 + 8 vec4 + vec4 + ivec4 (std140)
+constexpr VkDeviceSize kUboBytes = (16 + kMeshUniformFloats + 4 + 4) * 4;  // mat4 + 68 vec4 + vec4 + ivec4 (std140)
 constexpr VkDeviceSize kDynBytes = 64 * 1024;                       // per frame: far plane + baked-ground quads
 constexpr VkDeviceSize kCoarseBytes = 64 * 64 * 4;
 
@@ -503,7 +503,7 @@ int VkFramePresenter::presentMesh(const MeshInput& in, uint32_t viewW, uint32_t 
     // per-frame data: coarse ground, uniform block, ground quads + far plane, walls, overlay
     std::memcpy(coarseStage_[cur_].mapped, in.coarse, kCoarseBytes);
     {
-        struct Ubo { float vp[16]; float p[32]; float post[4]; int32_t seed[4]; } u;
+        struct Ubo { float vp[16]; float p[kMeshUniformFloats]; float post[4]; int32_t seed[4]; } u;
         static_assert(sizeof(Ubo) == kUboBytes, "uniform block layout");
         std::memcpy(u.vp, in.matrix, sizeof u.vp);
         std::memcpy(u.p, in.uniforms, sizeof u.p);

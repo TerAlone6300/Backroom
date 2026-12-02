@@ -49,6 +49,12 @@ object Settings {
     val QUALITY_NAMES = listOf("Low", "Medium", "High")
     @Volatile var quality = Q_HIGH
     fun putQuality(q: Int) { quality = q.coerceIn(Q_LOW, Q_HIGH) }
+    /** Lamp light on the GPU's voxel meshes (Options > Graphics): 0 = off (a lamp-lit world stays on the raycaster), 1 = on, every point lit by its nearest lamp as the raycaster does,
+     *  2 = even, the four lamps round a point blended smoothly (no seams where neighbouring lamps differ). */
+    const val LAMPS_OFF = 0; const val LAMPS_ON = 1; const val LAMPS_EVEN = 2
+    val LAMP_NAMES = listOf("Off", "On", "Even")
+    @Volatile var gpuLamps = LAMPS_EVEN
+    fun putGpuLamps(m: Int) { gpuLamps = m.coerceIn(LAMPS_OFF, LAMPS_EVEN) }
     /** Max DDA steps for wall rays. */
     /** Smooth textures, anti-aliased far ground and sun-tinted haze (open worlds with a sun). */
     fun filterOn() = quality >= Q_MED

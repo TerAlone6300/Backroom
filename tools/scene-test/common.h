@@ -16,6 +16,9 @@ static std::vector<uint8_t> readFile(const std::string& p) {
     return std::vector<uint8_t>((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
 }
 
+// floats of the mesh uniform block uP (mesh.glsl NU vec4s, core/MeshFrame.kt UNIFORMS)
+static constexpr int kMeshUniforms = 68 * 4;
+
 struct Metrics { double block = 0, maxBlock = 0, over4 = 0, pixel = 0; };
 
 // gpu and cpu: 0x??RRGGBB per pixel
