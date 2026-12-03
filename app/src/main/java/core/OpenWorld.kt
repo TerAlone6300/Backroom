@@ -30,6 +30,10 @@ interface OpenWorld {
     val gpuMesh: Boolean get() = false
     /** The tree standing in the wall cell (x, y), or null when it is not one: the cell still blocks as a wall, the GPU meshes draw the [TreeShape] instead of the box. */
     fun tree(x: Int, y: Int): TreeShape? = null
+    /** Plants the GPU meshes draw in the cell (x, y), a wall or an open one: a plant adds no collision of its own. */
+    fun parts(x: Int, y: Int, out: MutableList<MeshPart>) {}
+    /** True when the wall cell (x, y) is not drawn as a box but only by its [tree] / [parts] (the walls next to it then show their whole face). */
+    fun shaped(x: Int, y: Int): Boolean = tree(x, y) != null
     /** True when lamps light this world (LevelDef period / falloff / ambient, the level's flicker): the mesh shader then lights ground and walls from the lamps round the player. */
     val litByLamps: Boolean get() = false
     /** From this distance (world units) the renderer reads the ground from [TerrainBake] (baked on the CPU) instead of calling [ground] per pixel; null = never. */
@@ -66,4 +70,10 @@ fun valueNoise(x: Double, y: Double, s: Int, wrap: Int = 1 shl 20): Double {
 
 /** How the GPU meshes draw a tree: a thin trunk and a rounded (or tiered conical) crown that reaches over the neighbouring cells, instead of the cell's full-height box.
  *  Lengths are world units, z up from the ground; [ox]/[oy] place the trunk inside its cell (0..1), [rot] turns the crown's facets. The raycaster still draws the box. */
-class TreeShape(val trunkTop: Double, val crownBase: Double, val crownTop: Double, val crownR: Double, val conical: Boolean, val rot: Double, val ox: Double, val oy: Double)
+class TreeShape(val trunkTop: Double, val crownBase: Double, val crownTop: Double, val crownR: Double, val conical: Boolean, val rot: Double, val ox: Double, val oy: Double, val layer: Int = -1)
+
+const val PART_MOUND = 0; const val PART_FAN = 1; const val PART_PALM = 2
+
+/** A plant for the GPU meshes, standing at world (x, y) on [z]: PART_MOUND a rounded bush [h] high and [r] wide (hydrangeas, bougainvillea, hedges), PART_FAN [n] leaves of length [r] and width ratio [w] spread from one point,
+ *  rising [h] and drooping [droop] (1 = the tip comes back to the ground; more = it hangs) (ferns, broad leaves), PART_PALM a trunk [h] high ([layer2] its bark) with a crown of fronds [r] long. [layer] is the atlas layer, [rot] turns it. */
+class MeshPart(val kind: Int, val x: Double, val y: Double, val z: Double, val h: Double, val r: Double, val layer: Int, val rot: Double, val n: Int = 7, val w: Double = 0.3, val droop: Double = 0.8, val layer2: Int = 0)

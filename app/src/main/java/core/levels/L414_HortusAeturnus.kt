@@ -52,6 +52,8 @@ object Hortus : OpenWorld {
     private const val K_OPEN = 0; private const val K_TREE = 1; private const val K_HEDGE = 2; private const val K_PINK = 3; private const val K_HYDRANGEA = 4
     private const val K_HOUSE = 5; private const val K_GLASS = 6; private const val K_CASTLE = 7; private const val K_ROCK = 8; private const val K_FALL = 9
     private const val K_DOME = 10; private const val K_PALM = 11
+    private const val L_HEDGE = 2; private const val L_HYDRA = 14; private const val L_BOUG = 17; private const val L_LEAF = 18; private const val L_PALM = 19; private const val L_FERN = 20
+    private const val L_FRESH = 21; private const val L_DEEP = 22; private const val L_BLOSSOM = 23   // L_HYDRA: 14 blue, 15 violet, 16 pink
 
     /** The way out, once you have wished for it (or null). */
     @Volatile var path: ExitPath? = null
@@ -152,9 +154,60 @@ object Hortus : OpenWorld {
         val h = height(x, y).toDouble()                                   // 4 .. 6, as the raycaster's box
         val a = hf(x, y, 4140); val b = hf(x, y, 4141); val c = hf(x, y, 4142)
         val ox = 0.5 + (b - 0.5) * 0.3; val oy = 0.5 + (c - 0.5) * 0.3
-        return if (a < 0.30) TreeShape(h * 0.8, 0.9, h + 1.2, 0.85 + 0.3 * b, true, c * 2 * PI, ox, oy)
-        else TreeShape(h * 0.5 + 0.4, 0.9 + h * 0.25, h + 0.9, 1.15 + 0.45 * b, false, c * 2 * PI, ox, oy)
+        val l = hf(x, y, 4144)
+        return if (a < 0.30) TreeShape(h * 0.8, 0.9, h + 1.2, 0.85 + 0.3 * b, true, c * 2 * PI, ox, oy, if (l < 0.6) L_DEEP else 1)
+        else TreeShape(h * 0.5 + 0.4, 0.9 + h * 0.25, h + 0.9, 1.15 + 0.45 * b, false, c * 2 * PI, ox, oy, if (l < 0.5) L_FRESH else if (l < 0.74) 1 else if (l < 0.9) L_DEEP else L_BLOSSOM)
     }
+    override fun shaped(x: Int, y: Int): Boolean { val k = kindAt(x, y); return k == K_TREE || k == K_HEDGE || k == K_PINK || k == K_HYDRANGEA || k == K_PALM }
+    /** The bloom texture for a palette of the ground (0 hydrangeas, 1 bougainvillea, 2 sunny, 3 lavender); [r] picks among the shades. */
+    private fun bloom(pal: Int, r: Double): Int = when (pal) { 1 -> L_BOUG; 2 -> L_HYDRA + 2; 3 -> L_HYDRA + 1 + (if (r < 0.3) 1 else 0); else -> L_HYDRA + (if (r < 0.7) 0 else 1) }
+    private fun bush(x: Double, y: Double, h: Double, r: Double, layer: Int, rot: Double) = MeshPart(PART_MOUND, x, y, 0.0, h, r, layer, rot)
+    private fun broadLeaves(x: Double, y: Double, a: Double, b: Double, rot: Double) = MeshPart(PART_FAN, x, y, 0.0, 0.45 + 0.3 * a, 0.6 + 0.25 * b, L_LEAF, rot, 7, 0.34, 0.8)
+    private fun fern(x: Double, y: Double, a: Double, b: Double, rot: Double) = MeshPart(PART_FAN, x, y, 0.0, 0.5 + 0.35 * a, 0.75 + 0.3 * b, L_FERN, rot, 8, 0.12, 1.0)
+
+    /** What the GPU meshes plant here: bushes in place of the hedge, bougainvillea and hydrangea boxes, palms with fronds, and in the open cells (no collision) the undergrowth of each zone. */
+    override fun parts(x: Int, y: Int, out: MutableList<MeshPart>) {
+        val k = kindAt(x, y)
+        val jx = x + 0.5 + (hf(x, y, 4401) - 0.5) * 0.3; val jy = y + 0.5 + (hf(x, y, 4402) - 0.5) * 0.3
+        val rot = hf(x, y, 4403) * 2 * PI; val a = hf(x, y, 4404); val b = hf(x, y, 4405)
+        when (k) {
+            K_HEDGE -> out.add(bush(jx, jy, 0.95 + 0.4 * a, 0.66 + 0.08 * b, L_HEDGE, rot))
+            K_PINK -> out.add(bush(jx, jy, 1.05 + 0.45 * a, 0.78 + 0.08 * b, L_BOUG, rot))
+            K_HYDRANGEA -> out.add(bush(jx, jy, 0.8 + 0.3 * a, 0.68 + 0.1 * b, bloom(0, hf(x, y, 4409)), rot))
+            K_PALM -> out.add(MeshPart(PART_PALM, x + 0.5, y + 0.5, 0.0, 3.8 + a, 2.1 + 0.5 * b, L_PALM, rot, 9, 0.17, 1.6, 0))
+            K_OPEN -> undergrowth(x, y, jx, jy, rot, a, b, out)
+            else -> {}
+        }
+    }
+    private fun undergrowth(x: Int, y: Int, jx: Double, jy: Double, rot: Double, a: Double, b: Double, out: MutableList<MeshPart>) {
+        val d2 = x * x + y * y
+        if (d2 < 121) { // the glade you arrive in: a ring of blooms at its edge, the middle left clear
+            if (d2 > 64 && hf(x, y, 4407) < 0.16) out.add(bush(jx, jy, 0.5 + 0.4 * a, 0.5 + 0.2 * b, bloom((hf(x shr 2, y shr 2, 4408) * 4).toInt().coerceIn(0, 3), hf(x, y, 4409)), rot))
+            return
+        }
+        if (abs(x) <= 5 && y in -39..-12) { // the avenue: blooming planters on both sides of the flagstones
+            if (abs(x) in 3..4 && y % 3 == 0) out.add(bush(x + 0.5, y + 0.5, 0.9 + 0.5 * a, 0.62, if (a < 0.5) L_BOUG else L_HYDRA + (if (b < 0.5) 0 else 2), rot))
+            return
+        }
+        val dens = if (Settings.quality >= Settings.Q_HIGH) 1.0 else 0.55          // Medium plants about half as many: fewer vertices for the GPU
+        val z = zoneAt(x, y); val pal = z shr 8; val roll = hf(x, y, 4406) / dens; val r2 = hf(x, y, 4409)
+        // climbers: bougainvillea and hydrangeas gather at the foot of houses, glasshouses and the castle
+        val wx = if (isBuilding(x + 1, y)) 1 else if (isBuilding(x - 1, y)) -1 else 0; val wy = if (isBuilding(x, y + 1)) 1 else if (isBuilding(x, y - 1)) -1 else 0
+        if ((wx != 0 || wy != 0) && hf(x, y, 4412) / dens < 0.32) {
+            out.add(bush(x + 0.5 + wx * 0.12 + (hf(x, y, 4401) - 0.5) * 0.2, y + 0.5 + wy * 0.12 + (hf(x, y, 4402) - 0.5) * 0.2, 0.8 + 0.45 * a, 0.58 + 0.14 * b, if (r2 < 0.62) L_BOUG else bloom(0, b), rot))
+            return
+        }
+        when (z and 255) {
+            Z_VALLEY -> if (roll < 0.32) out.add(bush(jx, jy, 0.5 + 0.45 * a, 0.52 + 0.2 * b, bloom(pal, r2), rot)) else if (roll < 0.38) out.add(broadLeaves(jx, jy, a, b, rot))
+            Z_GARDEN -> if (roll < 0.07) out.add(bush(jx, jy, 0.55 + 0.5 * a, 0.5 + 0.2 * b, bloom(pal, r2), rot)) else if (roll < 0.11) out.add(bush(jx, jy, 0.8 + 0.5 * a, 0.55 + 0.2 * b, L_BOUG, rot)) else if (roll < 0.19) out.add(broadLeaves(jx, jy, a, b, rot))
+            Z_FOREST -> if (roll < 0.10) out.add(fern(jx, jy, a, b, rot)) else if (roll < 0.14) out.add(broadLeaves(jx, jy, a, b, rot))
+            Z_GREEN -> if (roll < 0.13) out.add(if (a < 0.5) broadLeaves(jx, jy, a, b, rot) else fern(jx, jy, a, b, rot)) else if (roll < 0.25) out.add(bush(jx, jy, 0.6 + 0.6 * a, 0.5 + 0.2 * b, if (b < 0.5) L_BOUG else bloom(0, r2), rot))
+            Z_DOME -> if (roll < 0.10) out.add(if (a < 0.5) broadLeaves(jx, jy, a, b, rot) else fern(jx, jy, a, b, rot)) else if (roll < 0.20) out.add(bush(jx, jy, 0.6 + 0.5 * a, 0.5 + 0.2 * b, bloom((r2 * 4).toInt().coerceIn(0, 3), b), rot))
+            Z_STREET -> if (roll < 0.03) out.add(bush(jx, jy, 0.7 + 0.4 * a, 0.5 + 0.15 * b, bloom(0, r2), rot))
+            Z_MEADOW -> if (roll < 0.012) out.add(bush(jx, jy, 0.28 + 0.2 * a, 0.3 + 0.12 * b, bloom((hf(x shr 3, y shr 3, 4408) * 4).toInt().coerceIn(0, 3), r2), rot)) else if (roll < 0.02) out.add(fern(jx, jy, a, b, rot))
+        }
+    }
+    private fun isBuilding(x: Int, y: Int): Boolean { val k = kindAt(x, y); return k == K_HOUSE || k == K_GLASS || k == K_CASTLE }
     private fun groveN(x: Int, y: Int) = valueNoiseF(x * 0.045 + 11, y * 0.045 - 7, 4143)
 
     override fun height(x: Int, y: Int): Int = when (kindAt(x, y)) {
@@ -354,7 +407,8 @@ object Hortus : OpenWorld {
         else base(x, y)
     }
     /** Leaves: every 8x8 cell holds one leaf; leaves facing the sun (up-left) are bright, the gaps between them dark. Tiles seamlessly. */
-    private fun leaves(s: Int) = { x: Int, y: Int ->
+    private fun leaves(s: Int) = leavesC(s, intArrayOf(112, 182, 70), intArrayOf(52, 128, 54), intArrayOf(34, 100, 46), intArrayOf(12, 40, 18))
+    private fun leavesC(s: Int, bright: IntArray, mid: IntArray, dark: IntArray, gap: IntArray) = { x: Int, y: Int ->
         var best = 99.0; var bid = 0; var bdx = 0.0; var bdy = 0.0
         val cx0 = x / 8; val cy0 = y / 8
         for (j in -1..1) for (i in -1..1) {
@@ -364,11 +418,50 @@ object Hortus : OpenWorld {
             if (dd < best) { best = dd; bid = cj * 8 + ci; bdx = dx; bdy = dy }
         }
         val id = hf(bid % 8, bid / 8, s + 2)
-        if (best > 3.4) rgb(12.0, 40.0, 18.0, 0.8 + 0.5 * hf(x, y, s + 3))
+        if (best > 3.4) rgb(gap[0].toDouble(), gap[1].toDouble(), gap[2].toDouble(), 0.8 + 0.5 * hf(x, y, s + 3))
         else { val t = best / 3.4; val lightSide = (-(bdx * 0.6 + bdy * 0.8)) / 3.4
             val f = (1.05 - 0.45 * t + 0.34 * lightSide + 0.2 * (hf(x, y, s + 4) - 0.5)).coerceIn(0.35, 1.5)
-            if (abs(bdx * 0.8 - bdy * 0.6) < 0.4 && t < 0.85) rgb(60.0, 120.0, 52.0, f)                     // midrib
-            else if (id > 0.82) rgb(112.0, 182.0, 70.0, f) else if (id > 0.4) rgb(52.0, 128.0, 54.0, f) else rgb(34.0, 100.0, 46.0, f) }
+            if (abs(bdx * 0.8 - bdy * 0.6) < 0.4 && t < 0.85) rgb(mid[0] * 1.15, mid[1] * 0.94, mid[2] * 0.96, f)                     // midrib
+            else if (id > 0.82) rgb(bright[0].toDouble(), bright[1].toDouble(), bright[2].toDouble(), f) else if (id > 0.4) rgb(mid[0].toDouble(), mid[1].toDouble(), mid[2].toDouble(), f) else rgb(dark[0].toDouble(), dark[1].toDouble(), dark[2].toDouble(), f) }
+    }
+    /** Heads of florets (hydrangea, bougainvillea): a round head in most cells, every head made of tiny florets lit like a dome, leaves in between. */
+    private fun heads(s: Int, cell: Int, rad: Double, p: Array<IntArray>, dens: Double, bg: (Int, Int) -> Int) = tex { x, y ->
+        var best = 99.0; var bid = 0; var bdx = 0.0; var bdy = 0.0
+        val nc = 64 / cell; val cx0 = x / cell; val cy0 = y / cell
+        for (j in -1..1) for (i in -1..1) {
+            val ci = Math.floorMod(cx0 + i, nc); val cj = Math.floorMod(cy0 + j, nc)
+            if (hf(ci, cj, s) >= dens) continue
+            val lx = (cx0 + i) * cell + cell * 0.5 + (hf(ci, cj, s + 1) - 0.5) * cell * 0.35; val ly = (cy0 + j) * cell + cell * 0.5 + (hf(ci, cj, s + 2) - 0.5) * cell * 0.35
+            val dx = x + 0.5 - lx; val dy = y + 0.5 - ly; val dd = hypot(dx, dy)
+            if (dd < best) { best = dd; bid = cj * nc + ci; bdx = dx; bdy = dy }
+        }
+        if (best >= rad) bg(x, y)
+        else {
+            val t = best / rad; val dome = sqrt(1.0 - t * t)
+            val light = (0.62 + 0.42 * (dome * 0.75 + (-(bdx * 0.6 + bdy * 0.8)) / rad * 0.35)).coerceIn(0.35, 1.3)
+            val row = y / 3; val col = (x + (row and 1) * 2) / 3                      // rows of florets shifted against each other: no chessboard
+            val fid = hf(col, row, s + 4); val lx = ((x + (row and 1) * 2) % 3) - 1.0 + (hf(col, row, s + 5) - 0.5) * 0.7; val ly = (y % 3) - 1.0 + (hf(col, row, s + 6) - 0.5) * 0.7
+            val c = p[((hf(bid % nc, bid / nc, s + 3) * 0.5 + fid * 0.5) * p.size).toInt().coerceIn(0, p.size - 1)]
+            val glint = if (fid > 0.93) 1.28 else 1.0
+            rgb(c[0].toDouble(), c[1].toDouble(), c[2].toDouble(), (light * 0.82 + 0.28) * (0.9 + 0.3 * fid) * glint * (if (hypot(lx, ly) < 1.45) 1.0 else 0.84))
+        }
+    }
+    /** A broad leaf, base (v 1) to tip (v 0): dark blade, pale veins that sweep towards the tip, a bright midrib. */
+    private fun veinedLeaf() = tex { x, y ->
+        val u = (x + 0.5) / 64.0 - 0.5; val v = (y + 0.5) / 64.0; val au = abs(u)
+        val ph = v * 6.5 + au * 2.4; val vein = au > 0.025 && au < 0.46 && abs(ph - floor(ph + 0.5)) < 0.075
+        if (au < 0.024) rgb(226.0, 232.0, 118.0, 0.95 + 0.1 * hf(x, y, 4431))
+        else if (vein) rgb(206.0, 224.0, 84.0, 0.85 + 0.2 * hf(x, y, 4432))
+        else rgb(38.0, 112.0, 50.0, 0.72 + 0.4 * (0.5 - au) + 0.16 * (hf(x, y, 4430) - 0.5) + 0.12 * (1 - v))
+    }
+    /** A pinnate frond (palm, fern): leaflets slanting off a pale rachis, with gaps between them. */
+    private fun frond(fine: Boolean, c1: IntArray, c2: IntArray) = tex { x, y ->
+        val u = (x + 0.5) / 64.0 - 0.5; val v = (y + 0.5) / 64.0; val au = abs(u)
+        if (au < 0.02) rgb(170.0, 186.0, 84.0)
+        else { val ph = v * (if (fine) 22.0 else 13.0) - au * (if (fine) 8.0 else 5.5); val fr = ph - floor(ph)
+            val c = if (fr < 0.4) c1 else c2
+            if (fr > 0.78 && (fine || au > 0.1)) rgb(c1[0] * 0.35, c1[1] * 0.4, c1[2] * 0.4, 0.8)
+            else rgb(c[0].toDouble(), c[1].toDouble(), c[2].toDouble(), 0.78 + 0.35 * hf(x, y, 4433) * (1.0 - au)) }
     }
     /** Cheap bump mapping: the height of each texel is its brightness; texels whose upper-left neighbours are higher get lit, the others shaded. */
     private fun emboss(t: IntArray, k: Double): IntArray {
@@ -377,7 +470,7 @@ object Hortus : OpenWorld {
             if ((c ushr 24) == 0xFE) c else { val sh = (1.0 + k * ((lum(x - 1, y) - lum(x + 1, y)) * 0.7 + (lum(x, y - 1) - lum(x, y + 1)) * 0.7)).coerceIn(0.55, 1.5)
                 pack((((c shr 16) and 255) * sh).toInt(), (((c shr 8) and 255) * sh).toInt(), ((c and 255) * sh).toInt()) } }
     }
-    private fun bake(a: Array<IntArray>) = Array(a.size) { i -> when (i) { 0 -> emboss(a[i], 1.5); 1, 2 -> emboss(a[i], 1.0); 3, 4 -> emboss(a[i], 0.45); 7 -> emboss(a[i], 1.3); 9, 10 -> emboss(a[i], 1.1); 11 -> emboss(a[i], 1.6); else -> a[i] } }
+    private fun bake(a: Array<IntArray>) = Array(a.size) { i -> when (i) { 0 -> emboss(a[i], 1.5); 1, 2 -> emboss(a[i], 1.0); 3, 4 -> emboss(a[i], 0.45); 7 -> emboss(a[i], 1.3); 9, 10 -> emboss(a[i], 1.1); 11 -> emboss(a[i], 1.6); in 14..23 -> emboss(a[i], 0.55); else -> a[i] } }
     private fun ashlar(s: Int, w: Boolean) = tex { x, y -> val row = y / 13; val xo = (x + (row and 1) * 16) % 32
         if (y % 13 == 0 || xo == 0) rgb(166.0, 156.0, 136.0) else { val f = 0.88 + 0.2 * hf(xo / 32 + row * 7, row, s) * 0.5 + 0.12 * hf(x, y, s + 1)
             if (w && x in 28..35 && y in 16..46 && (y > 22 || abs(x - 31.5) < 3.5 + (y - 16) * 0.5)) rgb(42.0, 42.0, 56.0) else rgb(226.0, 216.0, 192.0, f) } }
@@ -397,7 +490,17 @@ object Hortus : OpenWorld {
         ashlar(4315, false), ashlar(4316, true),                                                                                                                         // 9, 10 castle
         tex { x, y -> val m = hf(x / 6, y / 6, 4317); if (m > 0.62) rgb(84.0, 130.0, 64.0, 0.8 + 0.4 * hf(x, y, 4318)) else rgb(124.0, 120.0, 110.0, 0.75 + 0.5 * hf(x, y, 4319)) }, // 11 mossy rock
         tex { x, y -> rgb(196.0, 228.0, 242.0, 0.75 + 0.5 * hf(x / 2, y / 20, 4320)) },                                                                                    // 12 waterfall
-        tex { x, y -> if (x % 16 < 2 || y % 32 < 2 || (x + y) % 16 < 2) rgb(236.0, 240.0, 236.0) else rgb(150.0, 206.0, 228.0, 0.88 + 0.24 * hf(x / 8, y / 8, 4321)) })) }  // 13 glass dome
+        tex { x, y -> if (x % 16 < 2 || y % 32 < 2 || (x + y) % 16 < 2) rgb(236.0, 240.0, 236.0) else rgb(150.0, 206.0, 228.0, 0.88 + 0.24 * hf(x / 8, y / 8, 4321)) },  // 13 glass dome
+        heads(4440, 16, 9.6, arrayOf(intArrayOf(88, 120, 255), intArrayOf(64, 160, 255), intArrayOf(130, 140, 255), intArrayOf(104, 90, 245), intArrayOf(150, 190, 255)), 0.96, leavesC(4441, intArrayOf(150, 208, 86), intArrayOf(86, 160, 62), intArrayOf(52, 122, 52), intArrayOf(20, 64, 34))),   // 14 hydrangea, blue
+        heads(4442, 16, 9.6, arrayOf(intArrayOf(160, 96, 240), intArrayOf(204, 120, 246), intArrayOf(180, 104, 250), intArrayOf(222, 160, 250), intArrayOf(136, 80, 226)), 0.96, leavesC(4443, intArrayOf(150, 208, 86), intArrayOf(86, 160, 62), intArrayOf(52, 122, 52), intArrayOf(20, 64, 34))),   // 15 hydrangea, violet
+        heads(4444, 16, 9.6, arrayOf(intArrayOf(255, 140, 204), intArrayOf(255, 190, 224), intArrayOf(240, 96, 170), intArrayOf(255, 232, 244), intArrayOf(255, 160, 214)), 0.96, leavesC(4445, intArrayOf(150, 208, 86), intArrayOf(86, 160, 62), intArrayOf(52, 122, 52), intArrayOf(20, 64, 34))),    // 16 hydrangea, pink and white
+        heads(4446, 8, 5.4, arrayOf(intArrayOf(240, 56, 122), intArrayOf(250, 104, 160), intArrayOf(255, 168, 200), intArrayOf(222, 44, 96), intArrayOf(248, 84, 140), intArrayOf(255, 196, 150)), 1.0, leavesC(4447, intArrayOf(130, 186, 76), intArrayOf(76, 140, 60), intArrayOf(48, 104, 50), intArrayOf(40, 78, 40))), // 17 bougainvillea
+        veinedLeaf(),                                                                                                                                   // 18 broad leaf with pale veins
+        frond(false, intArrayOf(52, 128, 58), intArrayOf(86, 164, 70)),                                                                                  // 19 palm frond
+        frond(true, intArrayOf(70, 150, 66), intArrayOf(112, 188, 84)),                                                                                  // 20 fern
+        tex(leavesC(4450, intArrayOf(168, 218, 92), intArrayOf(108, 178, 64), intArrayOf(64, 140, 58), intArrayOf(22, 66, 32))),                           // 21 crown, fresh and sunlit
+        tex(leavesC(4451, intArrayOf(104, 168, 74), intArrayOf(54, 124, 56), intArrayOf(30, 92, 46), intArrayOf(10, 34, 18))),                              // 22 crown, deep green
+        blossoms(4452, leavesC(4453, intArrayOf(168, 218, 92), intArrayOf(108, 178, 64), intArrayOf(64, 140, 58), intArrayOf(22, 66, 32)), arrayOf(intArrayOf(244, 176, 206), intArrayOf(252, 214, 230), intArrayOf(255, 236, 244), intArrayOf(232, 130, 176)), 0.8))) }  // 23 crown in blossom
 
     override val skyW = 4096
     override val skyH = 512

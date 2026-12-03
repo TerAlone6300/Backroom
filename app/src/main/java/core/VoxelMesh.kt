@@ -41,23 +41,74 @@ object VoxelMesh {
             val l = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-6); val sun = if (rich) 0.6 + 0.55 * max(0.0, (nx * sunX + ny * sunY) / l) else 1.0
             return sun * (0.86 + 0.14 * nz / l) * (0.68 + 0.32 * t)
         }
-        fun tree(ix: Int, iy: Int, t: TreeShape, trunkLayer: Int, crownLayer: Int) {
-            val px = ix + t.ox; val py = iy + t.oy
-            // trunk: 4 faces, one quad per floor, up into the crown
-            val w = 0.21; val cs = doubleArrayOf(-w, -w, w, -w, w, w, -w, w)
+        /** A square trunk of half width [w] up to [top]: 4 faces, one quad per floor. */
+        fun trunk(px: Double, py: Double, w: Double, top: Double, layer: Int) {
+            val cs = doubleArrayOf(-w, -w, w, -w, w, w, -w, w)
             for (f in 0 until 4) {
                 val ax = px + cs[2 * f]; val ay = py + cs[2 * f + 1]; val bx = px + cs[(2 * f + 2) % 8]; val by = py + cs[(2 * f + 3) % 8]
                 val nxv = (by - ay).let { if (abs(it) < 1e-9) 0.0 else it / abs(it) }; val nyv = (ax - bx).let { if (abs(it) < 1e-9) 0.0 else it / abs(it) }
                 val sh = (if (rich) 0.6 + 0.55 * max(0.0, nxv * sunX + nyv * sunY) else 0.9) * 0.9
                 var z = 0.0
-                while (z < t.trunkTop - 1e-6) {
-                    val z1 = min(z + 1.0, t.trunkTop); val v1 = 1.0 - (z1 - z)
-                    vert(ax, ay, z, 0.33, 1.0, trunkLayer, sh); vert(bx, by, z, 0.67, 1.0, trunkLayer, sh); vert(bx, by, z1, 0.67, v1, trunkLayer, sh)
-                    vert(ax, ay, z, 0.33, 1.0, trunkLayer, sh); vert(bx, by, z1, 0.67, v1, trunkLayer, sh); vert(ax, ay, z1, 0.33, v1, trunkLayer, sh)
+                while (z < top - 1e-6) {
+                    val z1 = min(z + 1.0, top); val v1 = 1.0 - (z1 - z)
+                    vert(ax, ay, z, 0.33, 1.0, layer, sh); vert(bx, by, z, 0.67, 1.0, layer, sh); vert(bx, by, z1, 0.67, v1, layer, sh)
+                    vert(ax, ay, z, 0.33, 1.0, layer, sh); vert(bx, by, z1, 0.67, v1, layer, sh); vert(ax, ay, z1, 0.33, v1, layer, sh)
                     z = z1
                 }
             }
-            val sides = if (t.conical) 8 else 12; val hgt = t.crownTop - t.crownBase
+        }
+        /** A rounded bush: rings of 9 facets (wide at the foot, belly, shoulder) up to a point, smooth-shaded; each bush takes its own slice of the texture. */
+        fun mound(p: MeshPart) {
+            val sides = 8; val zs = doubleArrayOf(0.0, 0.5, 0.88, 1.0); val rs = doubleArrayOf(0.92, 1.0, 0.62, 0.0)   // foot, belly, shoulder, a low dome on top
+            val u0 = (p.rot / (2 * PI)) * 0.4; val du = 0.6                  // every facet shows a 0.6-wide slice of the texture (its own, shifted: a facet is about as wide as 40 texels), so the florets are not stretched sideways
+            fun slope(i: Int): Double { val a = max(0, i - 1); val b = min(3, i + 1); return (rs[b] - rs[a]) * p.r / ((zs[b] - zs[a]) * p.h) }   // dr/dz at ring i
+            for (b in 0 until 3) {
+                val z0 = p.z + zs[b] * p.h; val z1 = p.z + zs[b + 1] * p.h; val r0 = rs[b] * p.r; val r1 = rs[b + 1] * p.r
+                val s0 = slope(b); val s1 = slope(b + 1); val v0 = 0.97 - zs[b] * 0.75; val v1 = 0.97 - zs[b + 1] * 0.75
+                for (j in 0 until sides) {
+                    val a0 = p.rot + j * 2 * PI / sides; val a1 = a0 + 2 * PI / sides; val c0 = cos(a0); val n0 = sin(a0); val c1 = cos(a1); val n1 = sin(a1)
+                    val ua = (u0 + j * 0.37) % 0.4; val ub = ua + du
+                    val l00 = lit(c0, n0, -s0, zs[b]); val l01 = lit(c1, n1, -s0, zs[b])
+                    if (b == 2) {
+                        vert(p.x + r0 * c0, p.y + r0 * n0, z0, ua, v0, p.layer, l00); vert(p.x + r0 * c1, p.y + r0 * n1, z0, ub, v0, p.layer, l01); vert(p.x, p.y, z1, (ua + ub) / 2, v1, p.layer, lit(0.0, 0.0, 1.0, 1.0))
+                    } else {
+                        val l10 = lit(c0, n0, -s1, zs[b + 1]); val l11 = lit(c1, n1, -s1, zs[b + 1])
+                        vert(p.x + r0 * c0, p.y + r0 * n0, z0, ua, v0, p.layer, l00); vert(p.x + r0 * c1, p.y + r0 * n1, z0, ub, v0, p.layer, l01); vert(p.x + r1 * c1, p.y + r1 * n1, z1, ub, v1, p.layer, l11)
+                        vert(p.x + r0 * c0, p.y + r0 * n0, z0, ua, v0, p.layer, l00); vert(p.x + r1 * c1, p.y + r1 * n1, z1, ub, v1, p.layer, l11); vert(p.x + r1 * c0, p.y + r1 * n0, z1, ua, v1, p.layer, l10)
+                    }
+                }
+            }
+        }
+        /** Leaves spread from one point: each a strip of 4 quads that widens and narrows (a leaf's outline) along an arc, its texture running base (v 1) to tip (v 0). */
+        fun fan(p: MeshPart) {
+            val m = 3
+            for (i in 0 until p.n) {
+                val a = p.rot + i * 2 * PI / p.n + (hf(i, p.n, 4410) - 0.5) * 0.5; val dx = cos(a); val dy = sin(a)
+                val len = p.r * (0.82 + 0.36 * hf(i, (p.x * 7).toInt(), 4411)); val wid = len * p.w
+                for (s in 0 until m) {
+                    val t0 = s.toDouble() / m; val t1 = (s + 1.0) / m
+                    fun cz(t: Double) = p.z + p.h * (2 * t - t * t * (1 + p.droop))
+                    fun cw(t: Double) = wid * sin(PI * t.pow(0.8))
+                    fun lt(t: Double): Double { val tz = p.h * (2 - 2 * t * (1 + p.droop)); return lit(-dx * tz, -dy * tz, len, t) }   // the leaf's normal: up and away from the arc
+                    val d0 = len * t0; val d1 = len * t1; val w0 = cw(t0); val w1 = cw(t1)
+                    val lx0 = p.x + dx * d0 - dy * w0; val ly0 = p.y + dy * d0 + dx * w0; val rx0 = p.x + dx * d0 + dy * w0; val ry0 = p.y + dy * d0 - dx * w0
+                    val lx1 = p.x + dx * d1 - dy * w1; val ly1 = p.y + dy * d1 + dx * w1; val rx1 = p.x + dx * d1 + dy * w1; val ry1 = p.y + dy * d1 - dx * w1
+                    val z0 = cz(t0); val z1 = cz(t1); val s0 = lt(t0); val s1 = lt(t1); val v0 = 1.0 - t0; val v1 = 1.0 - t1
+                    vert(lx0, ly0, z0, 0.0, v0, p.layer, s0); vert(rx0, ry0, z0, 1.0, v0, p.layer, s0); vert(rx1, ry1, z1, 1.0, v1, p.layer, s1)
+                    vert(lx0, ly0, z0, 0.0, v0, p.layer, s0); vert(rx1, ry1, z1, 1.0, v1, p.layer, s1); vert(lx1, ly1, z1, 0.0, v1, p.layer, s1)
+                }
+            }
+        }
+        fun palm(p: MeshPart) {
+            trunk(p.x, p.y, 0.15, p.h, p.layer2)
+            fan(MeshPart(PART_FAN, p.x, p.y, p.h, p.r * 0.45, p.r, p.layer, p.rot, p.n, 0.17, 1.6, 0))                 // the fronds that arch out and hang
+            fan(MeshPart(PART_FAN, p.x, p.y, p.h, p.r * 0.6, p.r * 0.65, p.layer, p.rot + 0.35, 6, 0.17, 0.9, 0))      // a younger ring, held higher
+        }
+        fun part(p: MeshPart) { when (p.kind) { PART_MOUND -> mound(p); PART_FAN -> fan(p); PART_PALM -> palm(p) } }
+        fun tree(ix: Int, iy: Int, t: TreeShape, trunkLayer: Int, crownLayer: Int) {
+            val px = ix + t.ox; val py = iy + t.oy
+            trunk(px, py, 0.21, t.trunkTop, trunkLayer)
+            val sides = if (t.conical) 8 else 10; val hgt = t.crownTop - t.crownBase
             // a tier is rings (height 0..1 of the tier, radius relative) from the bottom up to an apex (radius 0)
             val tiers: Array<DoubleArray> = if (t.conical) arrayOf(          // three stacked cones, each [z0, z1, r] relative to the crown
                 doubleArrayOf(0.00, 0.46, 1.00), doubleArrayOf(0.26, 0.76, 0.78), doubleArrayOf(0.54, 1.00, 0.52))
@@ -93,16 +144,19 @@ object VoxelMesh {
                 }
             }
         }
+        val parts = ArrayList<MeshPart>()
         for (iy in cy * CHUNK until (cy + 1) * CHUNK) for (ix in cx * CHUNK until (cx + 1) * CHUNK) {
+            parts.clear(); ow.parts(ix, iy, parts); for (p in parts) part(p)   // plants: in open cells and on the bushes that replace boxes
             if (!isWall(lv, ix, iy)) continue
             val ht = ow.height(ix, iy); if (ht <= 0) continue
             val style = ow.style(ix, iy)
             val tr = ow.tree(ix, iy)
-            if (tr != null) { tree(ix, iy, tr, ow.texIndex(style, ht - 1, ht), ow.texIndex(style, 0, ht)); continue }
+            if (tr != null) { tree(ix, iy, tr, ow.texIndex(style, ht - 1, ht), if (tr.layer >= 0) tr.layer else ow.texIndex(style, 0, ht)); continue }
+            if (ow.shaped(ix, iy)) continue
             val cold = if (unstable(lv, ix, iy)) -1.0 else 1.0 // a wall that is not solid (noclip): the shader gives it the cold, wobbling look through a negative shade
             for (side in 0 until 4) { // 0: west (-x)  1: east (+x)  2: south (-y)  3: north (+y)
                 val nx = ix + (if (side == 0) -1 else if (side == 1) 1 else 0); val ny = iy + (if (side == 2) -1 else if (side == 3) 1 else 0)
-                val nh = if (isWall(lv, nx, ny) && ow.tree(nx, ny) == null) ow.height(nx, ny) else 0 // a tree is thin: the wall next to it shows its whole face
+                val nh = if (isWall(lv, nx, ny) && !ow.shaped(nx, ny)) ow.height(nx, ny) else 0 // a tree or a bush is not a box: the wall next to it shows its whole face
                 if (ht <= nh) continue
                 val nxv = if (side == 0) -1.0 else if (side == 1) 1.0 else 0.0; val nyv = if (side == 2) -1.0 else if (side == 3) 1.0 else 0.0
                 val dm = ow.dim(nx, ny) // the cell the face looks onto, as the raycaster takes the cell the ray came from
