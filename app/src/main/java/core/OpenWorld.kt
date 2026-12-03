@@ -28,6 +28,8 @@ interface OpenWorld {
     /** True when the GPU may draw this world from voxel meshes (VoxelMesh) and baked ground (TerrainBake) instead of the CPU raycaster. Needs [bakeFrom], a flat light (no lamps on the ground) and a sun-lit or plain sky.
      *  [dim] (baked into wall vertices and ground colours) and [roofed] (flat rock colour instead of the sky) are covered, and so are lamps when the world says [litByLamps] (Settings.gpuLamps). */
     val gpuMesh: Boolean get() = false
+    /** The tree standing in the wall cell (x, y), or null when it is not one: the cell still blocks as a wall, the GPU meshes draw the [TreeShape] instead of the box. */
+    fun tree(x: Int, y: Int): TreeShape? = null
     /** True when lamps light this world (LevelDef period / falloff / ambient, the level's flicker): the mesh shader then lights ground and walls from the lamps round the player. */
     val litByLamps: Boolean get() = false
     /** From this distance (world units) the renderer reads the ground from [TerrainBake] (baked on the CPU) instead of calling [ground] per pixel; null = never. */
@@ -61,3 +63,7 @@ fun valueNoise(x: Double, y: Double, s: Int, wrap: Int = 1 shl 20): Double {
     val sx = fx * fx * (3 - 2 * fx); val sy = fy * fy * (3 - 2 * fy)
     return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy
 }
+
+/** How the GPU meshes draw a tree: a thin trunk and a rounded (or tiered conical) crown that reaches over the neighbouring cells, instead of the cell's full-height box.
+ *  Lengths are world units, z up from the ground; [ox]/[oy] place the trunk inside its cell (0..1), [rot] turns the crown's facets. The raycaster still draws the box. */
+class TreeShape(val trunkTop: Double, val crownBase: Double, val crownTop: Double, val crownR: Double, val conical: Boolean, val rot: Double, val ox: Double, val oy: Double)

@@ -1,6 +1,6 @@
 // MeshDump.kt - writes a Hortus Aeturnus frame as voxel meshes (what the GPU gets) plus the CPU raycaster frame next to it, for tools/scene-test/gles-mesh-test.cpp.
 //   kotlinc app/src/main/java/core/*.kt app/src/main/java/core/levels/*.kt tools/scene-test/MeshDump.kt -include-runtime -d meshdump.jar
-//   java -cp meshdump.jar MeshDumpKt /tmp/mesh.dump 0.3 [level [x y [lampMode]]]   (writes /tmp/mesh.dump and /tmp/mesh.dump.cpu.png; default level 414 near (40, 40))
+//   java -cp meshdump.jar MeshDumpKt /tmp/mesh.dump 0.3 [level [x y [lampMode [camH [pitch [fov [empty]]]]]]   (writes /tmp/mesh.dump and /tmp/mesh.dump.cpu.png; default level 414 near (40, 40))
 //   tools/scene-test/run-mesh.sh /tmp/mesh.dump /tmp/mesh.ppm  (draws it with mesh.glsl on Mesa GLES; compare with the .cpu.png)
 import com.backrooms.game.*
 import java.io.*
@@ -17,9 +17,11 @@ fun main(args: Array<String>) {
     val g = Game(); g.enter(lv)
     if (args.size >= 5) { g.x = args[3].toDouble(); g.y = args[4].toDouble() }
     else { var bx = 40; var by = 40; while (isWall(lv, bx, by) || isWall(lv, bx + 2, by)) bx++; g.x = bx + 0.5; g.y = by + 0.5 }
-    g.pitch = 0.0; g.a = ang
+    g.pitch = args.getOrNull(7)?.toDouble() ?: 0.0; g.a = ang
+    args.getOrNull(6)?.toDouble()?.let { g.camH = it }          // camera height in floors (default: the player's eye)
+    args.getOrNull(8)?.toIntOrNull()?.let { Settings.fov = it } // field of view in degrees
     val px = IntArray(W * H)
-    val others = listOf(doubleArrayOf(g.x + 3.0 * Math.cos(ang + 0.15), g.y + 3.0 * Math.sin(ang + 0.15), 0.0, 5.0, 3.0), doubleArrayOf(g.x + 5.0 * Math.cos(ang - 0.2), g.y + 5.0 * Math.sin(ang - 0.2), 0.0, 6.0, 1.0))
+    val others = if (args.getOrNull(9) == "empty") emptyList() else listOf(doubleArrayOf(g.x + 3.0 * Math.cos(ang + 0.15), g.y + 3.0 * Math.sin(ang + 0.15), 0.0, 5.0, 3.0), doubleArrayOf(g.x + 5.0 * Math.cos(ang - 0.2), g.y + 5.0 * Math.sin(ang - 0.2), 0.0, 6.0, 1.0))
     repeat(4) { r.render(px, g, 5.0, others, false); r.buildMesh(g, 5.0) }; Thread.sleep(3000)
     repeat(2) { r.render(px, g, 5.0, others, false); r.buildMesh(g, 5.0) }
     val img = BufferedImage(W, H, BufferedImage.TYPE_INT_RGB); img.setRGB(0, 0, W, H, px, 0, W); ImageIO.write(img, "png", File("$out.cpu.png"))

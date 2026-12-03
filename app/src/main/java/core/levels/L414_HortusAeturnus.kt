@@ -133,18 +133,29 @@ object Hortus : OpenWorld {
         }
         inTown(x, y)?.let { r -> return if (townBlock(x, y, r) == 1) K_HOUSE else K_OPEN }
         val f = forestN(x, y)
-        if (f > 0.60) return if (hf(x, y, 4120) < 0.07 + 0.28 * (f - 0.6) / 0.4) K_TREE else K_OPEN
-        if (valleyN(x, y) > 0.58) return if (hf(x, y, 4121) < 0.004) K_TREE else if (hf(x, y, 4122) < 0.016) K_HYDRANGEA else K_OPEN
+        if (f > 0.52) return if (hf(x, y, 4120) < 0.12 + 0.30 * (f - 0.52) / 0.48) K_TREE else K_OPEN   // forests: wider, and up to 42 cells in 100
+        if (valleyN(x, y) > 0.58) return if (hf(x, y, 4121) < 0.02) K_TREE else if (hf(x, y, 4122) < 0.016) K_HYDRANGEA else K_OPEN
         if (gardenN(x, y) > 0.62) { // hedge rooms, 7 cells across, with gaps
             val lx = Math.floorMod(x, 7); val ly = Math.floorMod(y, 7); val bx = Math.floorDiv(x, 7); val by = Math.floorDiv(y, 7)
             if ((lx == 0 && hf(bx, y, 4125) > 0.25) || (ly == 0 && hf(x, by, 4126) > 0.25)) return if (hf(bx, by, 4127) < 0.35) K_PINK else K_HEDGE
             return K_OPEN
         }
-        if (hf(x, y, 4123) < 0.005) return K_TREE
+        val gr = ((groveN(x, y) - 0.5) / 0.25).coerceIn(0.0, 1.0)                                  // groves in the meadows: patches where about one cell in twelve is a tree
+        if (hf(x, y, 4123) < 0.006 + 0.075 * gr * gr) return K_TREE
         if (hf(x, y, 4124) < 0.003) return K_ROCK
         return K_OPEN
     }
     fun wall(x: Int, y: Int) = kindAt(x, y) != K_OPEN
+    /** A tree for the GPU meshes: three in ten are tall cones of tiers, the others round crowns that reach over the neighbouring cells; the trunk is off-centre by a little. */
+    override fun tree(x: Int, y: Int): TreeShape? {
+        if (kindAt(x, y) != K_TREE) return null
+        val h = height(x, y).toDouble()                                   // 4 .. 6, as the raycaster's box
+        val a = hf(x, y, 4140); val b = hf(x, y, 4141); val c = hf(x, y, 4142)
+        val ox = 0.5 + (b - 0.5) * 0.3; val oy = 0.5 + (c - 0.5) * 0.3
+        return if (a < 0.30) TreeShape(h * 0.8, 0.9, h + 1.2, 0.85 + 0.3 * b, true, c * 2 * PI, ox, oy)
+        else TreeShape(h * 0.5 + 0.4, 0.9 + h * 0.25, h + 0.9, 1.15 + 0.45 * b, false, c * 2 * PI, ox, oy)
+    }
+    private fun groveN(x: Int, y: Int) = valueNoiseF(x * 0.045 + 11, y * 0.045 - 7, 4143)
 
     override fun height(x: Int, y: Int): Int = when (kindAt(x, y)) {
         K_TREE -> 4 + (hf(x, y, 4130) * 3).toInt(); K_PALM -> 5; K_HOUSE -> 2 + (hf(x / 13, y / 13, 4131) * 3).toInt()

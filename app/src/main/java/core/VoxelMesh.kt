@@ -32,13 +32,77 @@ object VoxelMesh {
             v(3, x0, y0, z0, uA, 1.0); v(4, x1, y1, z1, uB, 0.0); v(5, x0, y0, z1, uA, 0.0)
             n += 6
         }
+        // ---- trees: a square trunk and a crown of rings (round) or cone tiers (conical), smooth-shaded: dark under and inside the crown, light on top and towards the sun ----
+        fun vert(x: Double, y: Double, z: Double, u: Double, v: Double, layer: Int, shade: Double) {
+            if (n + 1 > out.size / STRIDE) out = out.copyOf(out.size * 2)
+            val o = n * STRIDE; out[o] = x.toFloat(); out[o + 1] = y.toFloat(); out[o + 2] = z.toFloat(); out[o + 3] = u.toFloat(); out[o + 4] = v.toFloat(); out[o + 5] = layer.toFloat(); out[o + 6] = shade.toFloat(); n++
+        }
+        fun lit(nx: Double, ny: Double, nz: Double, t: Double): Double { // normal (any length), t = 0 at the underside of the crown .. 1 at its top
+            val l = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-6); val sun = if (rich) 0.6 + 0.55 * max(0.0, (nx * sunX + ny * sunY) / l) else 1.0
+            return sun * (0.86 + 0.14 * nz / l) * (0.68 + 0.32 * t)
+        }
+        fun tree(ix: Int, iy: Int, t: TreeShape, trunkLayer: Int, crownLayer: Int) {
+            val px = ix + t.ox; val py = iy + t.oy
+            // trunk: 4 faces, one quad per floor, up into the crown
+            val w = 0.21; val cs = doubleArrayOf(-w, -w, w, -w, w, w, -w, w)
+            for (f in 0 until 4) {
+                val ax = px + cs[2 * f]; val ay = py + cs[2 * f + 1]; val bx = px + cs[(2 * f + 2) % 8]; val by = py + cs[(2 * f + 3) % 8]
+                val nxv = (by - ay).let { if (abs(it) < 1e-9) 0.0 else it / abs(it) }; val nyv = (ax - bx).let { if (abs(it) < 1e-9) 0.0 else it / abs(it) }
+                val sh = (if (rich) 0.6 + 0.55 * max(0.0, nxv * sunX + nyv * sunY) else 0.9) * 0.9
+                var z = 0.0
+                while (z < t.trunkTop - 1e-6) {
+                    val z1 = min(z + 1.0, t.trunkTop); val v1 = 1.0 - (z1 - z)
+                    vert(ax, ay, z, 0.33, 1.0, trunkLayer, sh); vert(bx, by, z, 0.67, 1.0, trunkLayer, sh); vert(bx, by, z1, 0.67, v1, trunkLayer, sh)
+                    vert(ax, ay, z, 0.33, 1.0, trunkLayer, sh); vert(bx, by, z1, 0.67, v1, trunkLayer, sh); vert(ax, ay, z1, 0.33, v1, trunkLayer, sh)
+                    z = z1
+                }
+            }
+            val sides = if (t.conical) 8 else 12; val hgt = t.crownTop - t.crownBase
+            // a tier is rings (height 0..1 of the tier, radius relative) from the bottom up to an apex (radius 0)
+            val tiers: Array<DoubleArray> = if (t.conical) arrayOf(          // three stacked cones, each [z0, z1, r] relative to the crown
+                doubleArrayOf(0.00, 0.46, 1.00), doubleArrayOf(0.26, 0.76, 0.78), doubleArrayOf(0.54, 1.00, 0.52))
+            else arrayOf(doubleArrayOf(0.0, 0.30, 0.55, 0.80, 1.0, 0.50, 0.95, 1.00, 0.78, 0.0))                       // round: z of the rings, then their radii
+            val bandsDone = ArrayList<DoubleArray>()
+            if (t.conical) for (tier in tiers) bandsDone.add(doubleArrayOf(t.crownBase + tier[0] * hgt, tier[2] * t.crownR, t.crownBase + tier[1] * hgt, 0.0))   // z0, r0, z1, r1 (a cone)
+            else { val zs = tiers[0]; for (i in 0 until 4) bandsDone.add(doubleArrayOf(t.crownBase + zs[i] * hgt, zs[5 + i] * t.crownR, t.crownBase + zs[i + 1] * hgt, zs[5 + i + 1] * t.crownR)) }
+            // smooth normals: the radial direction and the slope of the profile, averaged over the two bands that meet at a ring
+            fun slope(b: DoubleArray) = (b[3] - b[1]) / (b[2] - b[0])             // dr/dz
+            for ((bi, b) in bandsDone.withIndex()) {
+                val sLow = if (!t.conical && bi > 0) (slope(bandsDone[bi - 1]) + slope(b)) / 2 else slope(b)
+                val sHigh = if (!t.conical && bi < bandsDone.size - 1) (slope(b) + slope(bandsDone[bi + 1])) / 2 else slope(b)
+                val tLo = (b[0] - t.crownBase) / hgt; val tHi = (b[2] - t.crownBase) / hgt
+                val apex = b[3] <= 1e-9
+                for (j in 0 until sides) {
+                    val a0 = t.rot + j * 2 * PI / sides; val a1 = t.rot + (j + 1) * 2 * PI / sides; val am = (a0 + a1) / 2
+                    val c0 = cos(a0); val s0 = sin(a0); val c1 = cos(a1); val s1 = sin(a1)
+                    val shLo0 = lit(c0, s0, -sLow, tLo); val shLo1 = lit(c1, s1, -sLow, tLo); val shHi0 = lit(c0, s0, -sHigh, tHi); val shHi1 = lit(c1, s1, -sHigh, tHi)
+                    if (apex) { // a cone side: a triangle up to the point (its own normal at the point: along the axis side)
+                        vert(px + b[1] * c0, py + b[1] * s0, b[0], 0.0, 1.0, crownLayer, shLo0); vert(px + b[1] * c1, py + b[1] * s1, b[0], 1.0, 1.0, crownLayer, shLo1)
+                        vert(px, py, b[2], 0.5, 0.0, crownLayer, lit(cos(am), sin(am), -sHigh, tHi))
+                    } else {
+                        vert(px + b[1] * c0, py + b[1] * s0, b[0], 0.0, 1.0, crownLayer, shLo0); vert(px + b[1] * c1, py + b[1] * s1, b[0], 1.0, 1.0, crownLayer, shLo1); vert(px + b[3] * c1, py + b[3] * s1, b[2], 1.0, 0.0, crownLayer, shHi1)
+                        vert(px + b[1] * c0, py + b[1] * s0, b[0], 0.0, 1.0, crownLayer, shLo0); vert(px + b[3] * c1, py + b[3] * s1, b[2], 1.0, 0.0, crownLayer, shHi1); vert(px + b[3] * c0, py + b[3] * s0, b[2], 0.0, 0.0, crownLayer, shHi0)
+                    }
+                }
+                if (t.conical || bi == 0) { // the underside: a disc, dark (seen from below by whoever walks under the tree)
+                    val shd = lit(0.0, 0.0, -1.0, tLo)
+                    for (j in 0 until sides) {
+                        val a0 = t.rot + j * 2 * PI / sides; val a1 = t.rot + (j + 1) * 2 * PI / sides
+                        vert(px, py, b[0], 0.5, 0.5, crownLayer, shd); vert(px + b[1] * cos(a1), py + b[1] * sin(a1), b[0], 1.0, 1.0, crownLayer, shd); vert(px + b[1] * cos(a0), py + b[1] * sin(a0), b[0], 0.0, 1.0, crownLayer, shd)
+                    }
+                }
+            }
+        }
         for (iy in cy * CHUNK until (cy + 1) * CHUNK) for (ix in cx * CHUNK until (cx + 1) * CHUNK) {
             if (!isWall(lv, ix, iy)) continue
             val ht = ow.height(ix, iy); if (ht <= 0) continue
-            val style = ow.style(ix, iy); val cold = if (unstable(lv, ix, iy)) -1.0 else 1.0 // a wall that is not solid (noclip): the shader gives it the cold, wobbling look through a negative shade
+            val style = ow.style(ix, iy)
+            val tr = ow.tree(ix, iy)
+            if (tr != null) { tree(ix, iy, tr, ow.texIndex(style, ht - 1, ht), ow.texIndex(style, 0, ht)); continue }
+            val cold = if (unstable(lv, ix, iy)) -1.0 else 1.0 // a wall that is not solid (noclip): the shader gives it the cold, wobbling look through a negative shade
             for (side in 0 until 4) { // 0: west (-x)  1: east (+x)  2: south (-y)  3: north (+y)
                 val nx = ix + (if (side == 0) -1 else if (side == 1) 1 else 0); val ny = iy + (if (side == 2) -1 else if (side == 3) 1 else 0)
-                val nh = if (isWall(lv, nx, ny)) ow.height(nx, ny) else 0
+                val nh = if (isWall(lv, nx, ny) && ow.tree(nx, ny) == null) ow.height(nx, ny) else 0 // a tree is thin: the wall next to it shows its whole face
                 if (ht <= nh) continue
                 val nxv = if (side == 0) -1.0 else if (side == 1) 1.0 else 0.0; val nyv = if (side == 2) -1.0 else if (side == 3) 1.0 else 0.0
                 val dm = ow.dim(nx, ny) // the cell the face looks onto, as the raycaster takes the cell the ray came from
