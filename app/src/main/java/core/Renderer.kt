@@ -17,6 +17,10 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
     private var spec: LevelSpec = Level00Threshold; private var zonesOn = false
     private var lpx = 0.0; private var lpy = 0.0; private var lant = 0.0; private var pres = 0.0
     private val nt = max(1, threads)
+    /** Optional asset reader so .bbmodel files (e.g. Almond Water) can be loaded from Android assets or desktop resources. */
+    var assetReader: (String) -> java.io.InputStream? = { path ->
+        javaClass.classLoader?.getResourceAsStream(path) ?: javaClass.classLoader?.getResourceAsStream("assets/$path")
+    }
     /** Pixel-sized effects (HUD, head bob, glitch, sway) were drawn for a 270-line frame: this scales them to H. */
     private val ps = H / 270.0
     private fun u(n: Int) = (n * ps).roundToInt()
@@ -260,12 +264,18 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
                 else if (v < 0.3 || v > 0.9) sc(196, 200, 204, dim)
                 else if (v in 0.45..0.75) sc(236, 226, 190, dim) else sc(170, 60, 46, dim)
             }
-            S_WATER -> { // almond water: bottle with a cream label
-                val neck = abs(u) < 0.28 && v in 0.08..0.3; val body = abs(u) < 0.7 && v in 0.3..1.0
-                if (!neck && !body) 0
-                else if (v < 0.14) sc(210, 170, 60, dim)
-                else if (body && v in 0.52..0.82) (if (abs(u) < 0.2 && v in 0.6..0.74) sc(150, 98, 52, dim) else sc(240, 226, 190, dim))
-                else sc(170, 212, 238, dim)
+            S_WATER -> { // almond water: bottle with cream label + subtle handle (matches the .bbmodel silhouette)
+                val neck = abs(u) < 0.26 && v in 0.06..0.28
+                val body = abs(u) < 0.68 && v in 0.28..0.98
+                val handle = u in 0.45..0.82 && v in 0.38..0.72 && abs(u - 0.62) + abs(v - 0.55) * 0.6 < 0.28
+                if (!neck && !body && !handle) 0
+                else if (v < 0.12) sc(210, 170, 60, dim)                          // gold cap
+                else if (handle) sc(140, 185, 215, dim)                            // darker handle
+                else if (body && v in 0.50..0.80) {
+                    if (abs(u) < 0.22 && v in 0.58..0.72) sc(150, 98, 52, dim)    // label text area
+                    else sc(240, 226, 190, dim)                                    // cream label
+                }
+                else sc(170, 212, 238, dim)                                        // glass / liquid
             }
             1 -> { // Hound: low quadruped, red eye
                 val body = sq((u - 0.1) / 0.7) + sq((v - 0.55) / 0.32) < 1
@@ -400,6 +410,19 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
                 PlayerSkinRenderer.draw(px, W, H, zb, tex, o[0], o[1], o[5], x, y, a, Math.toRadians(Settings.fov.toDouble()),
                     hz + (full * ch).toInt(), 0.9, { dd -> 0.55 + 0.45 / (1 + dd * 0.3) }, verticalScale = H * vs / (W / (2.0 * pl)))
                 continue
+            }
+            // Almond Water: prefer the real Blockbench mesh when available (Canvas / software path)
+            if (type == S_WATER) {
+                val mdl = AlmondWaterModel.get(assetReader)
+                if (mdl != null) {
+                    BbModelRenderer.draw(
+                        px, W, H, zb, mdl,
+                        o[0], o[1], x, y, a, plX, plY,
+                        worldHeight = 0.30,
+                        light = { dd -> 0.55 + 0.45 / (1 + dd * 0.3) }
+                    )
+                    continue
+                }
             }
             val hk = when (type) { 1 -> 0.6; 5 -> 0.3; 6 -> 0.85; 7 -> 0.95; 9 -> 1.05; 10 -> 0.3; S_RATION -> 0.2; S_WATER -> 0.26; S_LAMP -> 1.7; else -> 0.9 }
             val wk = when (type) { 1 -> 1.7; 2 -> 0.5; 5 -> 1.6; 6 -> 1.25; 7 -> 0.45; 9 -> 0.55; 10 -> 2.0; S_RATION -> 0.9; S_WATER -> 0.55; S_LAMP -> 0.25; else -> 0.42 }
