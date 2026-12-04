@@ -43,7 +43,7 @@ class MainActivity : Activity() {
 }
 
 class GameView(private val act: Activity, private val gpu: GpuFrameView) : SurfaceView(act), SurfaceHolder.Callback, Runnable {
-    private var r = Renderer(Settings.frameW, Settings.frameH)  // replaced (on the render thread) when the frame size changes
+    private var r = Renderer(Settings.frameW, Settings.frameH).also { bindAssets(it) }  // replaced (on the render thread) when the frame size changes
     private var px = IntArray(r.W * r.H)
     private var bmp = Bitmap.createBitmap(r.W, r.H, Bitmap.Config.ARGB_8888)
     private val scene = SceneData()   // what the GPU renderer draws from, rebuilt every frame
@@ -57,6 +57,9 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
     private var slot: String? = null      // save slot of the running game (null = not saved yet)
     @Volatile private var running = false
     private var thread: Thread? = null
+    private fun bindAssets(renderer: Renderer) {
+        renderer.assetReader = { path -> runCatching { act.assets.open(path) }.getOrNull() }
+    }
     private var playT = 0.0; private var fps = 60.0
     @Volatile private var runOn = false   // RUN button: toggles walk <-> run
 
@@ -637,7 +640,7 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
         while (running) {
             if (r.H != Settings.frameH) { // GRAPHICS changed the frame size
                 val oldR = r; val oldBmp = bmp
-                r = Renderer(Settings.frameW, Settings.frameH); px = IntArray(r.W * r.H); bmp = Bitmap.createBitmap(r.W, r.H, Bitmap.Config.ARGB_8888)
+                r = Renderer(Settings.frameW, Settings.frameH).also { bindAssets(it) }; px = IntArray(r.W * r.H); bmp = Bitmap.createBitmap(r.W, r.H, Bitmap.Config.ARGB_8888)
                 oldR.close(); oldBmp.recycle()
             }
             val frameStart = System.nanoTime()
