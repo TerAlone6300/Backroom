@@ -42,8 +42,10 @@ class BbModel(
             val textures = ArrayList<IntArray>()
             val texW = ArrayList<Int>()
             val texH = ArrayList<Int>()
+            val uvW = ArrayList<Float>(); val uvH = ArrayList<Float>() // Blockbench UV space size (can differ from the pixel size)
             for (tAny in texArr) {
                 val t = tAny as? Map<*, *> ?: continue
+                uvW.add((t["uv_width"] as? Number)?.toFloat() ?: 0f); uvH.add((t["uv_height"] as? Number)?.toFloat() ?: 0f)
                 val src = t["source"] as? String ?: ""
                 if (!src.startsWith("data:image")) {
                     textures.add(IntArray(4) { 0xFF1685E8.toInt() })
@@ -64,7 +66,7 @@ class BbModel(
             }
             if (textures.isEmpty()) {
                 textures.add(IntArray(4) { 0xFF1685E8.toInt() })
-                texW.add(2); texH.add(2)
+                texW.add(2); texH.add(2); uvW.add(0f); uvH.add(0f)
             }
 
             val tris = ArrayList<BbTri>()
@@ -78,6 +80,10 @@ class BbModel(
                 val ox = (origin?.getOrNull(0) as? Number)?.toFloat() ?: 0f
                 val oy = (origin?.getOrNull(1) as? Number)?.toFloat() ?: 0f
                 val oz = (origin?.getOrNull(2) as? Number)?.toFloat() ?: 0f
+                val rot = el["rotation"] as? List<*>
+                val rx = Math.toRadians(((rot?.getOrNull(0) as? Number)?.toDouble() ?: 0.0)).toFloat()
+                val ry = Math.toRadians(((rot?.getOrNull(1) as? Number)?.toDouble() ?: 0.0)).toFloat()
+                val rz = Math.toRadians(((rot?.getOrNull(2) as? Number)?.toDouble() ?: 0.0)).toFloat()
 
                 val vertsObj = el["vertices"] as? Map<*, *> ?: continue
                 val faces = el["faces"] as? Map<*, *> ?: continue
@@ -93,13 +99,16 @@ class BbModel(
                     fun vert(i: Int): FloatArray {
                         val name = vnames[i] as String
                         val p = vertsObj[name] as List<*>
-                        val x = (p[0] as Number).toFloat() + ox
-                        val y = (p[1] as Number).toFloat() + oy
-                        val z = (p[2] as Number).toFloat() + oz
+                        var x = (p[0] as Number).toFloat(); var y = (p[1] as Number).toFloat(); var z = (p[2] as Number).toFloat()
+                        // element rotation around its origin (Blockbench order: X first, then Y, then Z)
+                        if (rx != 0f) { val c = cos(rx); val sn = sin(rx); val ny = y * c - z * sn; z = y * sn + z * c; y = ny }
+                        if (ry != 0f) { val c = cos(ry); val sn = sin(ry); val nx = x * c + z * sn; z = -x * sn + z * c; x = nx }
+                        if (rz != 0f) { val c = cos(rz); val sn = sin(rz); val nx = x * c - y * sn; y = x * sn + y * c; x = nx }
+                        x += ox; y += oy; z += oz
                         minY = min(minY, y); maxY = max(maxY, y)
                         val uv = uvObj[name] as List<*>
-                        val tw = texW[texIdx].toFloat().coerceAtLeast(1f)
-                        val th = texH[texIdx].toFloat().coerceAtLeast(1f)
+                        val tw = (uvW[texIdx].takeIf { it > 0f } ?: texW[texIdx].toFloat()).coerceAtLeast(1f)
+                        val th = (uvH[texIdx].takeIf { it > 0f } ?: texH[texIdx].toFloat()).coerceAtLeast(1f)
                         val u = (uv[0] as Number).toFloat() / tw
                         val v = (uv[1] as Number).toFloat() / th
                         return floatArrayOf(x, y, z, u, v)
@@ -210,6 +219,8 @@ class BbModel(
 /** Software drawer for a BbModel. Perspective-correct, depth-tested against the wall buffer. */
 object BbModelRenderer {
     private data class V(val x: Double, val y: Double, val depth: Double, val u: Double, val v: Double, val tex: Int)
+    /** The bottle always faces the camera; turning it a little shows the carry loop on the cap at an angle (face-on it is a thin edge). */
+    private val VIEW_YAW = Math.toRadians(35.0)
 
     /**
      * Draw [model] at world position (worldX, worldY), scaled so its height becomes [worldHeight].
@@ -230,11 +241,12 @@ object BbModelRenderer {
         val dx = worldX - camX
         val dy = worldY - camY
         val invDet = 1.0 / (planeX * dirY - dirX * planeY)
+        val yc = cos(VIEW_YAW); val ys = sin(VIEW_YAW)
 
         for (tri in model.tris) {
-            val a = project(tri.ax, tri.ay, tri.az, scale, dx, dy, dirX, dirY, planeX, planeY, invDet, sw, sh, camDir, tri.au, tri.av, tri.tex) ?: continue
-            val b = project(tri.bx, tri.by, tri.bz, scale, dx, dy, dirX, dirY, planeX, planeY, invDet, sw, sh, camDir, tri.bu, tri.bv, tri.tex) ?: continue
-            val c = project(tri.cx, tri.cy, tri.cz, scale, dx, dy, dirX, dirY, planeX, planeY, invDet, sw, sh, camDir, tri.cu, tri.cv, tri.tex) ?: continue
+            val a = project(tri.ax, tri.ay, tri.az, scale, dx, dy, dirX, dirY, planeX, planeY, invDet, sw, sh, camDir, tri.au, tri.av, tri.tex, yc, ys) ?: continue
+            val b = project(tri.bx, tri.by, tri.bz, scale, dx, dy, dirX, dirY, planeX, planeY, invDet, sw, sh, camDir, tri.bu, tri.bv, tri.tex, yc, ys) ?: continue
+            val c = project(tri.cx, tri.cy, tri.cz, scale, dx, dy, dirX, dirY, planeX, planeY, invDet, sw, sh, camDir, tri.cu, tri.cv, tri.tex, yc, ys) ?: continue
             raster(pixels, sw, sh, wallDepth, model, a, b, c, light)
         }
     }
@@ -245,11 +257,11 @@ object BbModelRenderer {
         dx: Double, dy: Double,
         dirX: Double, dirY: Double, planeX: Double, planeY: Double, invDet: Double,
         sw: Int, sh: Int, camDir: Double,
-        u: Float, v: Float, tex: Int
+        u: Float, v: Float, tex: Int, yc: Double, ys: Double
     ): V? {
         // Model: Y up. Game: X/Y floor plane, height is vertical.
-        val side = mx * scale
-        val forward = mz * scale
+        val side = (mx * yc + mz * ys) * scale
+        val forward = (-mx * ys + mz * yc) * scale
         val height = my * scale
 
         val wx = dx + side * cos(camDir + PI / 2) + forward * cos(camDir)
