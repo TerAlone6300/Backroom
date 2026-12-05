@@ -125,7 +125,9 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         val bk = meshBakeFor(lv, ow, ts, x, y); bk.update(x, y)
         val sn = ow.sun
         val sky = if (ow.roofed(floor(x).toInt(), floor(y).toInt())) roofSky(ow) else ow.sky // the raycaster paints rock overhead instead of the sky there
-        val cc = chunkCaches.getOrPut(lv) { ChunkCache(ow, lv).also { c -> c.rich = sn != null; c.sunX = if (sn != null) cos(sn.azimuth) else 0.0; c.sunY = if (sn != null) sin(sn.azimuth) else 0.0; c.prewarm(x, y) } }
+        val detail = if (Settings.quality >= Settings.Q_HIGH) 1 else 0
+        chunkCaches[lv]?.let { if (it.detail != detail) { it.close(); chunkCaches.remove(lv) } }   // Quality changed: the plants are built again with the other number of facets (same plants, same places)
+        val cc = chunkCaches.getOrPut(lv) { ChunkCache(ow, lv).also { c -> c.detail = detail; c.rich = sn != null; c.sunX = if (sn != null) cos(sn.azimuth) else 0.0; c.sunY = if (sn != null) sin(sn.azimuth) else 0.0; c.prewarm(x, y) } }
         val chunks = cc.visible(x, y, 72.0)
         val dx = cos(g.a); val dy = sin(g.a); val pl = tan(Math.toRadians(Settings.fov.toDouble()) / 2.0); val vs = 0.66 / pl; val hz = horizon(g)
         val u = FloatArray(MeshFrame.UNIFORMS)

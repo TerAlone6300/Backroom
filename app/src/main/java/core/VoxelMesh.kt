@@ -18,7 +18,8 @@ object VoxelMesh {
     const val STRIDE = 7
 
     /** Builds one chunk. Mirrors what the CPU raycaster draws: wall cells are isWall(), floors come from OpenWorld.height / style / texIndex. */
-    fun build(ow: OpenWorld, lv: Int, cx: Int, cy: Int, version: Int, sunX: Double, sunY: Double, rich: Boolean): ChunkMesh {
+    /** [detail] 1 (High) or 0 (Medium) changes only how many facets a plant is made of, never which plants there are or where: that is the seed's alone. */
+    fun build(ow: OpenWorld, lv: Int, cx: Int, cy: Int, version: Int, sunX: Double, sunY: Double, rich: Boolean, detail: Int = 1): ChunkMesh {
         var out = FloatArray(6 * STRIDE * 256); var n = 0
         fun quad(x0: Double, y0: Double, x1: Double, y1: Double, z0: Double, z1: Double, uA: Double, uB: Double, layer: Int, shade: Double, ht: Int) {
             if (n + 6 > out.size / STRIDE) out = out.copyOf(out.size * 2)
@@ -59,7 +60,7 @@ object VoxelMesh {
         }
         /** A rounded bush: rings of 9 facets (wide at the foot, belly, shoulder) up to a point, smooth-shaded; each bush takes its own slice of the texture. */
         fun mound(p: MeshPart) {
-            val sides = 8; val zs = doubleArrayOf(0.0, 0.5, 0.88, 1.0); val rs = doubleArrayOf(0.92, 1.0, 0.62, 0.0)   // foot, belly, shoulder, a low dome on top
+            val sides = if (detail > 0) 8 else 6; val zs = doubleArrayOf(0.0, 0.5, 0.88, 1.0); val rs = doubleArrayOf(0.92, 1.0, 0.62, 0.0)   // foot, belly, shoulder, a low dome on top
             val u0 = (p.rot / (2 * PI)) * 0.4; val du = 0.6                  // every facet shows a 0.6-wide slice of the texture (its own, shifted: a facet is about as wide as 40 texels), so the florets are not stretched sideways
             fun slope(i: Int): Double { val a = max(0, i - 1); val b = min(3, i + 1); return (rs[b] - rs[a]) * p.r / ((zs[b] - zs[a]) * p.h) }   // dr/dz at ring i
             for (b in 0 until 3) {
@@ -81,7 +82,7 @@ object VoxelMesh {
         }
         /** Leaves spread from one point: each a strip of 4 quads that widens and narrows (a leaf's outline) along an arc, its texture running base (v 1) to tip (v 0). */
         fun fan(p: MeshPart) {
-            val m = 3
+            val m = if (detail > 0) 3 else 2
             for (i in 0 until p.n) {
                 val a = p.rot + i * 2 * PI / p.n + (hf(i, p.n, 4410) - 0.5) * 0.5; val dx = cos(a); val dy = sin(a)
                 val len = p.r * (0.82 + 0.36 * hf(i, (p.x * 7).toInt(), 4411)); val wid = len * p.w
@@ -108,7 +109,7 @@ object VoxelMesh {
         fun tree(ix: Int, iy: Int, t: TreeShape, trunkLayer: Int, crownLayer: Int) {
             val px = ix + t.ox; val py = iy + t.oy
             trunk(px, py, 0.21, t.trunkTop, trunkLayer)
-            val sides = if (t.conical) 8 else 10; val hgt = t.crownTop - t.crownBase
+            val sides = if (t.conical) 8 else if (detail > 0) 10 else 8; val hgt = t.crownTop - t.crownBase
             // a tier is rings (height 0..1 of the tier, radius relative) from the bottom up to an apex (radius 0)
             val tiers: Array<DoubleArray> = if (t.conical) arrayOf(          // three stacked cones, each [z0, z1, r] relative to the crown
                 doubleArrayOf(0.00, 0.46, 1.00), doubleArrayOf(0.26, 0.76, 0.78), doubleArrayOf(0.54, 1.00, 0.52))
@@ -183,6 +184,8 @@ class ChunkCache(private val ow: OpenWorld, private val lv: Int) {
     private val queue = LinkedBlockingQueue<Long>()
     @Volatile private var alive = true
     @Volatile var sunX = 0.0; @Volatile var sunY = 0.0; @Volatile var rich = false
+    /** Facet detail of the plants (VoxelMesh.build): a cache is built for one value; the renderer starts a new one when the Quality setting asks for another. */
+    @Volatile var detail = 1
     private val workers = (1..2).map { n -> Thread({ work() }, "backrooms-chunks-$n").apply { isDaemon = true; start() } }
     private fun key(cx: Int, cy: Int) = (cx.toLong() shl 32) or (cy.toLong() and 0xFFFFFFFFL)
 
@@ -190,7 +193,7 @@ class ChunkCache(private val ow: OpenWorld, private val lv: Int) {
         while (alive) {
             val k = try { queue.take() } catch (_: InterruptedException) { return }
             val cx = (k shr 32).toInt(); val cy = k.toInt()
-            try { chunks[k] = VoxelMesh.build(ow, lv, cx, cy, 0, sunX, sunY, rich) } catch (_: Throwable) {}
+            try { chunks[k] = VoxelMesh.build(ow, lv, cx, cy, 0, sunX, sunY, rich, detail) } catch (_: Throwable) {}
             queued.remove(k)
         }
     }
@@ -198,7 +201,7 @@ class ChunkCache(private val ow: OpenWorld, private val lv: Int) {
     /** Builds the 3 x 3 chunks round the player right now (first frame of a level). */
     fun prewarm(px: Double, py: Double) {
         val c0x = floor(px / VoxelMesh.CHUNK).toInt(); val c0y = floor(py / VoxelMesh.CHUNK).toInt()
-        for (dy in -1..1) for (dx in -1..1) { val k = key(c0x + dx, c0y + dy); if (!chunks.containsKey(k)) chunks[k] = VoxelMesh.build(ow, lv, c0x + dx, c0y + dy, 0, sunX, sunY, rich) }
+        for (dy in -1..1) for (dx in -1..1) { val k = key(c0x + dx, c0y + dy); if (!chunks.containsKey(k)) chunks[k] = VoxelMesh.build(ow, lv, c0x + dx, c0y + dy, 0, sunX, sunY, rich, detail) }
     }
 
     /** The ready chunks within [radius] units of the player (and requests the missing ones). */

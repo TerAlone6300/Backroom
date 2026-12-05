@@ -51,7 +51,7 @@ object Hortus : OpenWorld {
 
     private const val K_OPEN = 0; private const val K_TREE = 1; private const val K_HEDGE = 2; private const val K_PINK = 3; private const val K_HYDRANGEA = 4
     private const val K_HOUSE = 5; private const val K_GLASS = 6; private const val K_CASTLE = 7; private const val K_ROCK = 8; private const val K_FALL = 9
-    private const val K_DOME = 10; private const val K_PALM = 11
+    private const val K_DOME = 10; private const val K_PALM = 11; private const val K_HYDRA_V = 12; private const val K_HYDRA_P = 13   // K_HYDRANGEA is the blue one
     private const val L_HEDGE = 2; private const val L_HYDRA = 14; private const val L_BOUG = 17; private const val L_LEAF = 18; private const val L_PALM = 19; private const val L_FERN = 20
     private const val L_FRESH = 21; private const val L_DEEP = 22; private const val L_BLOSSOM = 23   // L_HYDRA: 14 blue, 15 violet, 16 pink
 
@@ -124,9 +124,10 @@ object Hortus : OpenWorld {
     }
 
     private fun kindAt(x: Int, y: Int): Int {
-        if (x * x + y * y < 121) return K_OPEN                    // the glade you arrive in
+        val d2 = x * x + y * y
+        if (d2 < 121) return if (d2 > 64 && hf(x, y, 4407) < 0.14) bloomKind((hf(x shr 2, y shr 2, 4408) * 4).toInt().coerceIn(0, 3), hf(x, y, 4409)) else K_OPEN   // the glade you arrive in: bushes round its edge, the middle clear
         landmark(x, y)?.let { return it }
-        if (abs(x) <= 5 && y in -39..-12) return K_OPEN                                          // the avenue from the glade to the castle gate
+        if (abs(x) <= 5 && y in -39..-12) return if (abs(x) in 3..4 && y % 3 == 0) (if (hf(x, y, 4404) < 0.5) K_PINK else if (hf(x, y, 4405) < 0.5) K_HYDRANGEA else K_HYDRA_P) else K_OPEN   // the avenue to the castle gate: planters on both sides of the flagstones
         greenRect(x, y)?.let { r ->
             val lx = x - r[0]; val ly = y - r[1]
             if (lx == 0 || lx == 14 || ly == 0 || ly == 8) return if (ly == 4 && (lx == 0 || lx == 14)) K_OPEN else K_GLASS
@@ -136,17 +137,19 @@ object Hortus : OpenWorld {
         inTown(x, y)?.let { r -> return if (townBlock(x, y, r) == 1) K_HOUSE else K_OPEN }
         val f = forestN(x, y)
         if (f > 0.52) return if (hf(x, y, 4120) < 0.12 + 0.30 * (f - 0.52) / 0.48) K_TREE else K_OPEN   // forests: wider, and up to 42 cells in 100
-        if (valleyN(x, y) > 0.58) return if (hf(x, y, 4121) < 0.02) K_TREE else if (hf(x, y, 4122) < 0.016) K_HYDRANGEA else K_OPEN
+        if (valleyN(x, y) > 0.58) return if (hf(x, y, 4121) < 0.02) K_TREE else if (hf(x, y, 4122) < 0.13) bloomKind((valueNoiseF(x * 0.02, y * 0.02, 4141) * 4).toInt().coerceIn(0, 3), hf(x, y, 4409)) else K_OPEN   // hydrangea banks: about one cell in eight is a bush
         if (gardenN(x, y) > 0.62) { // hedge rooms, 7 cells across, with gaps
             val lx = Math.floorMod(x, 7); val ly = Math.floorMod(y, 7); val bx = Math.floorDiv(x, 7); val by = Math.floorDiv(y, 7)
             if ((lx == 0 && hf(bx, y, 4125) > 0.25) || (ly == 0 && hf(x, by, 4126) > 0.25)) return if (hf(bx, by, 4127) < 0.35) K_PINK else K_HEDGE
-            return K_OPEN
+            return if (hf(x, y, 4128) < 0.03) bloomKind((valueNoiseF(x * 0.02, y * 0.02, 4141) * 4).toInt().coerceIn(0, 3), hf(x, y, 4409)) else K_OPEN
         }
         val gr = ((groveN(x, y) - 0.5) / 0.25).coerceIn(0.0, 1.0)                                  // groves in the meadows: patches where about one cell in twelve is a tree
         if (hf(x, y, 4123) < 0.006 + 0.075 * gr * gr) return K_TREE
         if (hf(x, y, 4124) < 0.003) return K_ROCK
         return K_OPEN
     }
+    /** The solid bush for a palette of the ground (0 blue and violet hydrangeas, 1 bougainvillea, 2 pink and white, 3 violet and pink); [r] picks among the shades. Locked to the seed like every cell kind: the same on every device and Quality, so collisions agree. */
+    private fun bloomKind(pal: Int, r: Double): Int = when (pal) { 1 -> K_PINK; 2 -> K_HYDRA_P; 3 -> if (r < 0.5) K_HYDRA_V else K_HYDRA_P; else -> if (r < 0.7) K_HYDRANGEA else K_HYDRA_V }
     fun wall(x: Int, y: Int) = kindAt(x, y) != K_OPEN
     /** A tree for the GPU meshes: three in ten are tall cones of tiers, the others round crowns that reach over the neighbouring cells; the trunk is off-centre by a little. */
     override fun tree(x: Int, y: Int): TreeShape? {
@@ -158,53 +161,47 @@ object Hortus : OpenWorld {
         return if (a < 0.30) TreeShape(h * 0.8, 0.9, h + 1.2, 0.85 + 0.3 * b, true, c * 2 * PI, ox, oy, if (l < 0.6) L_DEEP else 1)
         else TreeShape(h * 0.5 + 0.4, 0.9 + h * 0.25, h + 0.9, 1.15 + 0.45 * b, false, c * 2 * PI, ox, oy, if (l < 0.5) L_FRESH else if (l < 0.74) 1 else if (l < 0.9) L_DEEP else L_BLOSSOM)
     }
-    override fun shaped(x: Int, y: Int): Boolean { val k = kindAt(x, y); return k == K_TREE || k == K_HEDGE || k == K_PINK || k == K_HYDRANGEA || k == K_PALM }
+    override fun shaped(x: Int, y: Int): Boolean { val k = kindAt(x, y); return k == K_TREE || k == K_HEDGE || k == K_PINK || k == K_HYDRANGEA || k == K_HYDRA_V || k == K_HYDRA_P || k == K_PALM }
     /** The bloom texture for a palette of the ground (0 hydrangeas, 1 bougainvillea, 2 sunny, 3 lavender); [r] picks among the shades. */
     private fun bloom(pal: Int, r: Double): Int = when (pal) { 1 -> L_BOUG; 2 -> L_HYDRA + 2; 3 -> L_HYDRA + 1 + (if (r < 0.3) 1 else 0); else -> L_HYDRA + (if (r < 0.7) 0 else 1) }
     private fun bush(x: Double, y: Double, h: Double, r: Double, layer: Int, rot: Double) = MeshPart(PART_MOUND, x, y, 0.0, h, r, layer, rot)
     private fun broadLeaves(x: Double, y: Double, a: Double, b: Double, rot: Double) = MeshPart(PART_FAN, x, y, 0.0, 0.45 + 0.3 * a, 0.6 + 0.25 * b, L_LEAF, rot, 7, 0.34, 0.8)
     private fun fern(x: Double, y: Double, a: Double, b: Double, rot: Double) = MeshPart(PART_FAN, x, y, 0.0, 0.5 + 0.35 * a, 0.75 + 0.3 * b, L_FERN, rot, 8, 0.12, 1.0)
 
-    /** What the GPU meshes plant here: bushes in place of the hedge, bougainvillea and hydrangea boxes, palms with fronds, and in the open cells (no collision) the undergrowth of each zone. */
+    /** What the GPU meshes plant here. Solid plants (trees, bushes: kindAt) are drawn as such; in the open cells only low ground cover grows, which you walk over. Everything depends on the seed alone, never on the Quality setting. */
     override fun parts(x: Int, y: Int, out: MutableList<MeshPart>) {
         val k = kindAt(x, y)
+        val solid = isWall(LV_HORTUS, x, y)   // what really blocks: World.kt's long hallways can open the cell of a bush or close an open one, and the picture follows that
         val jx = x + 0.5 + (hf(x, y, 4401) - 0.5) * 0.3; val jy = y + 0.5 + (hf(x, y, 4402) - 0.5) * 0.3
         val rot = hf(x, y, 4403) * 2 * PI; val a = hf(x, y, 4404); val b = hf(x, y, 4405)
         when (k) {
-            K_HEDGE -> out.add(bush(jx, jy, 0.95 + 0.4 * a, 0.66 + 0.08 * b, L_HEDGE, rot))
-            K_PINK -> out.add(bush(jx, jy, 1.05 + 0.45 * a, 0.78 + 0.08 * b, L_BOUG, rot))
-            K_HYDRANGEA -> out.add(bush(jx, jy, 0.8 + 0.3 * a, 0.68 + 0.1 * b, bloom(0, hf(x, y, 4409)), rot))
-            K_PALM -> out.add(MeshPart(PART_PALM, x + 0.5, y + 0.5, 0.0, 3.8 + a, 2.1 + 0.5 * b, L_PALM, rot, 9, 0.17, 1.6, 0))
-            K_OPEN -> undergrowth(x, y, jx, jy, rot, a, b, out)
+            K_HEDGE -> if (solid) out.add(bush(jx, jy, 0.95 + 0.4 * a, 0.66 + 0.08 * b, L_HEDGE, rot))
+            K_PINK -> if (solid) out.add(bush(jx, jy, 1.05 + 0.4 * a, 0.74 + 0.08 * b, L_BOUG, rot))
+            K_HYDRANGEA, K_HYDRA_V, K_HYDRA_P -> if (solid) out.add(bush(jx, jy, 0.85 + 0.3 * a, 0.66 + 0.1 * b, L_HYDRA + (if (k == K_HYDRA_V) 1 else if (k == K_HYDRA_P) 2 else 0), rot))
+            K_PALM -> if (solid) out.add(MeshPart(PART_PALM, x + 0.5, y + 0.5, 0.0, 3.8 + a, 2.1 + 0.5 * b, L_PALM, rot, 9, 0.17, 1.6, 0))
+            K_OPEN -> if (!solid) groundCover(x, y, jx, jy, rot, a, b, out)
             else -> {}
         }
     }
-    private fun undergrowth(x: Int, y: Int, jx: Double, jy: Double, rot: Double, a: Double, b: Double, out: MutableList<MeshPart>) {
-        val d2 = x * x + y * y
-        if (d2 < 121) { // the glade you arrive in: a ring of blooms at its edge, the middle left clear
-            if (d2 > 64 && hf(x, y, 4407) < 0.16) out.add(bush(jx, jy, 0.5 + 0.4 * a, 0.5 + 0.2 * b, bloom((hf(x shr 2, y shr 2, 4408) * 4).toInt().coerceIn(0, 3), hf(x, y, 4409)), rot))
-            return
-        }
-        if (abs(x) <= 5 && y in -39..-12) { // the avenue: blooming planters on both sides of the flagstones
-            if (abs(x) in 3..4 && y % 3 == 0) out.add(bush(x + 0.5, y + 0.5, 0.9 + 0.5 * a, 0.62, if (a < 0.5) L_BOUG else L_HYDRA + (if (b < 0.5) 0 else 2), rot))
-            return
-        }
-        val dens = if (Settings.quality >= Settings.Q_HIGH) 1.0 else 0.55          // Medium plants about half as many: fewer vertices for the GPU
-        val z = zoneAt(x, y); val pal = z shr 8; val roll = hf(x, y, 4406) / dens; val r2 = hf(x, y, 4409)
-        // climbers: bougainvillea and hydrangeas gather at the foot of houses, glasshouses and the castle
+    /** A clump of flowers or leaves no higher than a shin: it is walked over, so it never blocks. */
+    private fun tuft(x: Double, y: Double, a: Double, b: Double, layer: Int, rot: Double) = bush(x, y, 0.22 + 0.16 * a, 0.3 + 0.14 * b, layer, rot)
+    private fun groundCover(x: Int, y: Int, jx: Double, jy: Double, rot: Double, a: Double, b: Double, out: MutableList<MeshPart>) {
+        if (x * x + y * y < 121 || (abs(x) <= 5 && y in -39..-12)) return          // the glade and the avenue are kept clear
+        val z = zoneAt(x, y); val pal = z shr 8; val roll = hf(x, y, 4406); val r2 = hf(x, y, 4409)
+        // creepers: low bougainvillea and hydrangeas gather at the foot of houses, glasshouses and the castle
         val wx = if (isBuilding(x + 1, y)) 1 else if (isBuilding(x - 1, y)) -1 else 0; val wy = if (isBuilding(x, y + 1)) 1 else if (isBuilding(x, y - 1)) -1 else 0
-        if ((wx != 0 || wy != 0) && hf(x, y, 4412) / dens < 0.32) {
-            out.add(bush(x + 0.5 + wx * 0.12 + (hf(x, y, 4401) - 0.5) * 0.2, y + 0.5 + wy * 0.12 + (hf(x, y, 4402) - 0.5) * 0.2, 0.8 + 0.45 * a, 0.58 + 0.14 * b, if (r2 < 0.62) L_BOUG else bloom(0, b), rot))
+        if ((wx != 0 || wy != 0) && hf(x, y, 4412) < 0.32) {
+            out.add(bush(x + 0.5 + wx * 0.12 + (hf(x, y, 4401) - 0.5) * 0.2, y + 0.5 + wy * 0.12 + (hf(x, y, 4402) - 0.5) * 0.2, 0.3 + 0.2 * a, 0.5 + 0.1 * b, if (r2 < 0.62) L_BOUG else bloom(0, b), rot))
             return
         }
         when (z and 255) {
-            Z_VALLEY -> if (roll < 0.32) out.add(bush(jx, jy, 0.5 + 0.45 * a, 0.52 + 0.2 * b, bloom(pal, r2), rot)) else if (roll < 0.38) out.add(broadLeaves(jx, jy, a, b, rot))
-            Z_GARDEN -> if (roll < 0.07) out.add(bush(jx, jy, 0.55 + 0.5 * a, 0.5 + 0.2 * b, bloom(pal, r2), rot)) else if (roll < 0.11) out.add(bush(jx, jy, 0.8 + 0.5 * a, 0.55 + 0.2 * b, L_BOUG, rot)) else if (roll < 0.19) out.add(broadLeaves(jx, jy, a, b, rot))
+            Z_VALLEY -> if (roll < 0.30) out.add(tuft(jx, jy, a, b, bloom(pal, r2), rot)) else if (roll < 0.36) out.add(broadLeaves(jx, jy, a, b, rot))
+            Z_GARDEN -> if (roll < 0.10) out.add(tuft(jx, jy, a, b, bloom(pal, r2), rot)) else if (roll < 0.14) out.add(tuft(jx, jy, a, b, L_BOUG, rot)) else if (roll < 0.22) out.add(broadLeaves(jx, jy, a, b, rot))
             Z_FOREST -> if (roll < 0.10) out.add(fern(jx, jy, a, b, rot)) else if (roll < 0.14) out.add(broadLeaves(jx, jy, a, b, rot))
-            Z_GREEN -> if (roll < 0.13) out.add(if (a < 0.5) broadLeaves(jx, jy, a, b, rot) else fern(jx, jy, a, b, rot)) else if (roll < 0.25) out.add(bush(jx, jy, 0.6 + 0.6 * a, 0.5 + 0.2 * b, if (b < 0.5) L_BOUG else bloom(0, r2), rot))
-            Z_DOME -> if (roll < 0.10) out.add(if (a < 0.5) broadLeaves(jx, jy, a, b, rot) else fern(jx, jy, a, b, rot)) else if (roll < 0.20) out.add(bush(jx, jy, 0.6 + 0.5 * a, 0.5 + 0.2 * b, bloom((r2 * 4).toInt().coerceIn(0, 3), b), rot))
-            Z_STREET -> if (roll < 0.03) out.add(bush(jx, jy, 0.7 + 0.4 * a, 0.5 + 0.15 * b, bloom(0, r2), rot))
-            Z_MEADOW -> if (roll < 0.012) out.add(bush(jx, jy, 0.28 + 0.2 * a, 0.3 + 0.12 * b, bloom((hf(x shr 3, y shr 3, 4408) * 4).toInt().coerceIn(0, 3), r2), rot)) else if (roll < 0.02) out.add(fern(jx, jy, a, b, rot))
+            Z_GREEN -> if (roll < 0.13) out.add(if (a < 0.5) broadLeaves(jx, jy, a, b, rot) else fern(jx, jy, a, b, rot)) else if (roll < 0.30) out.add(tuft(jx, jy, a, b, if (b < 0.5) L_BOUG else bloom(0, r2), rot))
+            Z_DOME -> if (roll < 0.10) out.add(if (a < 0.5) broadLeaves(jx, jy, a, b, rot) else fern(jx, jy, a, b, rot)) else if (roll < 0.26) out.add(tuft(jx, jy, a, b, bloom((r2 * 4).toInt().coerceIn(0, 3), b), rot))
+            Z_STREET -> if (roll < 0.03) out.add(tuft(jx, jy, a, b, bloom(0, r2), rot))
+            Z_MEADOW -> if (roll < 0.014) out.add(tuft(jx, jy, a, b, bloom((hf(x shr 3, y shr 3, 4408) * 4).toInt().coerceIn(0, 3), r2), rot)) else if (roll < 0.022) out.add(fern(jx, jy, a, b, rot))
         }
     }
     private fun isBuilding(x: Int, y: Int): Boolean { val k = kindAt(x, y); return k == K_HOUSE || k == K_GLASS || k == K_CASTLE }
@@ -217,7 +214,7 @@ object Hortus : OpenWorld {
     override fun style(x: Int, y: Int) = kindAt(x, y)
     override fun texIndex(style: Int, unit: Int, ht: Int) = when (style) {
         K_TREE, K_PALM -> if (unit <= 1) 1 else 0                           // a crown of leaves on a trunk
-        K_HEDGE -> 2; K_PINK -> 3; K_HYDRANGEA -> 4
+        K_HEDGE -> 2; K_PINK -> L_BOUG; K_HYDRANGEA -> L_HYDRA; K_HYDRA_V -> L_HYDRA + 1; K_HYDRA_P -> L_HYDRA + 2      // the raycaster's boxes wear the same flower heads as the GPU's bushes
         K_HOUSE -> if (unit == 0) 7 else if (unit == ht - 1) 6 else 5        // slate roof, windows, a door at the foot
         K_GLASS -> 8
         K_CASTLE -> if (unit == 0) 7 else if (unit % 2 == 1 && unit < ht - 1) 10 else 9
@@ -246,14 +243,17 @@ object Hortus : OpenWorld {
         if (gardenN(ix, iy) > 0.62) return Z_GARDEN or pal
         return Z_MEADOW
     }
-    private val zoneCache = LongArray(8192)   // a floor pixel asks about its cell: remember the answers (races only waste a recomputation)
+    /** A floor pixel asks about its cell, so the answers are remembered. A slot holds the exact cell it answers for (the old cache compared only a 32-bit hash of it: two cells could share an entry and take each other's zone, which made ground and plants depend on the order they were asked in), and every thread has its own cache, so there are no races to reason about. */
+    private class ZoneCache { val keys = LongArray(8192) { Long.MIN_VALUE }; val zones = IntArray(8192) }
+    private val zoneCaches = object : ThreadLocal<ZoneCache>() { override fun initialValue() = ZoneCache() }
     private fun zoneAt(ix: Int, iy: Int): Int {
-        val key = ix * 73856093 xor iy * 19349663 xor FIXED_WORLD_SEED
-        val slot = (key xor (key ushr 13)) and 8191
-        val e = zoneCache[slot]
-        if (e != 0L && (e ushr 32).toInt() == key) return e.toInt()
+        val cache = zoneCaches.get()
+        val key = (ix.toLong() shl 32) or (iy.toLong() and 0xFFFFFFFFL)
+        val h = ix * 73856093 xor iy * 19349663 xor FIXED_WORLD_SEED
+        val slot = (h xor (h ushr 13)) and 8191
+        if (cache.keys[slot] == key) return cache.zones[slot]
         val z = computeZone(ix, iy)
-        zoneCache[slot] = (key.toLong() shl 32) or (z.toLong() and 0xFFFFFFFFL)
+        cache.keys[slot] = key; cache.zones[slot] = z
         return z
     }
 
