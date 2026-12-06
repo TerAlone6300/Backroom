@@ -419,7 +419,8 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
                         px, W, H, zb, mdl,
                         o[0], o[1], x, y, a, plX, plY,
                         worldHeight = 0.30,
-                        light = { dd -> 0.55 + 0.45 / (1 + dd * 0.3) }
+                        light = { dd -> 0.55 + 0.45 / (1 + dd * 0.3) },
+                        horizon = hz.toDouble(), eye = ch, verticalFocal = H * vs   // the raycaster's own floor: the bottle stands on it at every distance
                     )
                     continue
                 }

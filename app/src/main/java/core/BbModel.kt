@@ -225,6 +225,9 @@ object BbModelRenderer {
     /**
      * Draw [model] at world position (worldX, worldY), scaled so its height becomes [worldHeight].
      * The bottle faces the camera. Writes into [pixels] with the same conventions as PlayerSkinRenderer.
+     * The vertical projection is the raycaster's own, so the model stands on the floor at every distance: a point [height] above the floor lands on row
+     * [horizon] + ([eye] - height) * [verticalFocal] / depth, where [horizon] is Renderer.horizon (it moves with pitch and bob), [eye] the camera height (Game.camH) and
+     * [verticalFocal] = H * vs. The defaults (middle of the screen, eye 0.5, H) are the old, wrong guess that only fits one distance.
      */
     fun draw(
         pixels: IntArray, sw: Int, sh: Int, wallDepth: DoubleArray,
@@ -233,7 +236,8 @@ object BbModelRenderer {
         camX: Double, camY: Double, camDir: Double,
         planeX: Double, planeY: Double,
         worldHeight: Double = 0.32,
-        light: (Double) -> Double = { d -> (1.0 / (1.0 + d * 0.12)).coerceIn(0.25, 1.2) }
+        light: (Double) -> Double = { d -> (1.0 / (1.0 + d * 0.12)).coerceIn(0.25, 1.2) },
+        horizon: Double = sh / 2.0, eye: Double = 0.5, verticalFocal: Double = sh.toDouble()
     ) {
         if (model.tris.isEmpty()) return
         val dirX = cos(camDir); val dirY = sin(camDir)
@@ -244,9 +248,9 @@ object BbModelRenderer {
         val yc = cos(VIEW_YAW); val ys = sin(VIEW_YAW)
 
         for (tri in model.tris) {
-            val a = project(tri.ax, tri.ay, tri.az, scale, dx, dy, dirX, dirY, planeX, planeY, invDet, sw, sh, camDir, tri.au, tri.av, tri.tex, yc, ys) ?: continue
-            val b = project(tri.bx, tri.by, tri.bz, scale, dx, dy, dirX, dirY, planeX, planeY, invDet, sw, sh, camDir, tri.bu, tri.bv, tri.tex, yc, ys) ?: continue
-            val c = project(tri.cx, tri.cy, tri.cz, scale, dx, dy, dirX, dirY, planeX, planeY, invDet, sw, sh, camDir, tri.cu, tri.cv, tri.tex, yc, ys) ?: continue
+            val a = project(tri.ax, tri.ay, tri.az, scale, dx, dy, dirX, dirY, planeX, planeY, invDet, sw, camDir, tri.au, tri.av, tri.tex, yc, ys, model.minY, horizon, eye, verticalFocal) ?: continue
+            val b = project(tri.bx, tri.by, tri.bz, scale, dx, dy, dirX, dirY, planeX, planeY, invDet, sw, camDir, tri.bu, tri.bv, tri.tex, yc, ys, model.minY, horizon, eye, verticalFocal) ?: continue
+            val c = project(tri.cx, tri.cy, tri.cz, scale, dx, dy, dirX, dirY, planeX, planeY, invDet, sw, camDir, tri.cu, tri.cv, tri.tex, yc, ys, model.minY, horizon, eye, verticalFocal) ?: continue
             raster(pixels, sw, sh, wallDepth, model, a, b, c, light)
         }
     }
@@ -256,13 +260,14 @@ object BbModelRenderer {
         scale: Float,
         dx: Double, dy: Double,
         dirX: Double, dirY: Double, planeX: Double, planeY: Double, invDet: Double,
-        sw: Int, sh: Int, camDir: Double,
-        u: Float, v: Float, tex: Int, yc: Double, ys: Double
+        sw: Int, camDir: Double,
+        u: Float, v: Float, tex: Int, yc: Double, ys: Double,
+        minY: Float, horizon: Double, eye: Double, verticalFocal: Double
     ): V? {
         // Model: Y up. Game: X/Y floor plane, height is vertical.
         val side = (mx * yc + mz * ys) * scale
         val forward = (-mx * ys + mz * yc) * scale
-        val height = my * scale
+        val height = (my - minY) * scale   // above the floor: the model's lowest point stands on it, whatever its own origin
 
         val wx = dx + side * cos(camDir + PI / 2) + forward * cos(camDir)
         val wy = dy + side * sin(camDir + PI / 2) + forward * sin(camDir)
@@ -272,7 +277,7 @@ object BbModelRenderer {
         if (transformY <= 0.05) return null
         val depth = transformY
         val screenX = (sw / 2.0) * (1.0 + transformX / transformY)
-        val screenY = (sh / 2.0) - (height - 0.5) * (sh / transformY)
+        val screenY = horizon + (eye - height) * verticalFocal / transformY
         return V(screenX, screenY, depth, u.toDouble(), v.toDouble(), tex)
     }
 
