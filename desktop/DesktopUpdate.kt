@@ -79,6 +79,7 @@ fun applyUpdate(oldJar: File, me: File, relaunch: Boolean = true): Boolean {
 fun startUpdateCheck(parent: () -> Component?) {
     val cur = runningJar() ?: return
     if (!AppVersion.isRelease) return
+    if (System.getProperty("backrooms.noUpdate") != null) return // -Dbackrooms.noUpdate=true: a launcher installs and updates the game instead
     File(cur.parentFile, cur.nameWithoutExtension + ".update.jar").takeIf { it.exists() && it != cur }?.delete() // leftover of the last update
     Thread {
         val r = try { Updater.latest("jar") } catch (_: Exception) { null } ?: return@Thread
