@@ -37,6 +37,17 @@ class GpuFrameView(ctx: Context) : SurfaceView(ctx), SurfaceHolder.Callback {
     /** Like present(), but the GPU draws the picture from the scene data. */
     fun presentScene(scene: SceneData, w: Int, h: Int, kind: Int): Boolean = use(w, h, kind) { it.presentScene(scene, viewW, viewH) }
 
+    @Volatile private var meshOffFor = -1   // the backend that said it cannot draw meshes
+    /** True while the backend of [kind] may be able to draw open worlds from voxel meshes (a backend that cannot says so once). */
+    fun meshCapable(kind: Int) = usable(kind) && meshOffFor != kind
+
+    /** Like presentScene(), for open worlds: the GPU draws walls, ground and sky from the meshes of [frame]; [overlay] is the CPU's sprites / HUD. false = draw the old way. */
+    fun presentMesh(frame: MeshFrame, overlay: IntArray?, w: Int, h: Int, kind: Int): Boolean {
+        var shown = false
+        val ok = use(w, h, kind) { p -> if (!p.supportsMesh) { meshOffFor = kind; true } else { shown = p.presentMesh(frame, overlay, viewW, viewH); shown } }
+        return ok && shown
+    }
+
     /** false once a backend has been given up on this session: the caller should not bother building a scene for it. */
     fun usable(kind: Int) = kind != R_CANVAS && failed[kind] == null
 

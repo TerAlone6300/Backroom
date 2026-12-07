@@ -457,15 +457,25 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
             qx += qw + 6 * dp
         }
         small(c, "Low = fewer rays/sprites, no grain. High = full fidelity.", tl, qy + 32 * dp, 9f, note, Paint.Align.LEFT)
-        // VSync
+        // VSync (left half) and lamp light on the GPU's voxel meshes (right half)
+        val half = (tr - tl - 14 * dp) / 2f; val rl = tl + half + 14 * dp
         small(c, "VSYNC", tl, h * 0.58f, 10.5f, label, Paint.Align.LEFT, 0.25f, true)
-        val vy = h * 0.605f; val vw = (tr - tl - 6 * dp) / 2f
+        val vy = h * 0.605f; val vw = (half - 6 * dp) / 2f
         btn(c, RectF(tl, vy, tl + vw, vy + 22 * dp), "ON", Settings.vsync, a) {
             Settings.putVsync(true); Store.saveProfile()
         }
-        btn(c, RectF(tl + vw + 6 * dp, vy, tr, vy + 22 * dp), "OFF", !Settings.vsync, a) {
+        btn(c, RectF(tl + vw + 6 * dp, vy, tl + half, vy + 22 * dp), "OFF", !Settings.vsync, a) {
             Settings.putVsync(false); Store.saveProfile()
         }
+        small(c, "LAMP LIGHT  ·  ${Settings.LAMP_NAMES[Settings.gpuLamps].uppercase()}", rl, h * 0.58f, 10.5f, label, Paint.Align.LEFT, 0.25f, true)
+        val ln = Settings.LAMP_NAMES.size; val lw = (tr - rl - (ln - 1) * 4 * dp) / ln; var lx = rl
+        for (li in 0 until ln) {
+            btn(c, RectF(lx, vy, lx + lw, vy + 22 * dp), Settings.LAMP_NAMES[li].uppercase(), Settings.gpuLamps == li, a) {
+                Settings.putGpuLamps(li); Store.saveProfile()
+            }
+            lx += lw + 4 * dp
+        }
+        small(c, "Lamp light (the City) on the GPU. Even = neighbouring lamps blend smoothly. Off = raycaster.", tl, vy + 32 * dp, 9f, note, Paint.Align.LEFT)
         // FPS limit
         small(c, "FPS LIMIT  ·  ${Settings.fpsLimitName()}", tl, h * 0.70f, 10.5f, label, Paint.Align.LEFT, 0.25f, true)
         val caps = listOf(30, 60, 90, 120, 144, 240, 0)  // 0 = Ultimate
@@ -610,7 +620,15 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
         val kind = Settings.renderer
         if (gpu.usable(kind)) {
             if (r.buildScene(g, t, others, hud, scene)) { if (gpu.presentScene(scene, r.W, r.H, kind)) return true }
-            else { r.render(px, g, t, others, hud, net?.playerSkins ?: emptyMap()); if (gpu.present(px, r.W, r.H, kind)) return true }
+            else {
+                // open worlds that allow it: the GPU draws walls, ground and sky from voxel meshes, the CPU only the sprites and the HUD
+                val mesh = if (gpu.meshCapable(kind)) r.buildMesh(g, t) else null
+                if (mesh != null) {
+                    r.renderOverlay(px, g, t, others, hud, net?.playerSkins ?: emptyMap())
+                    if (gpu.presentMesh(mesh, px, r.W, r.H, kind)) return true
+                }
+                r.render(px, g, t, others, hud, net?.playerSkins ?: emptyMap()); if (gpu.present(px, r.W, r.H, kind)) return true
+            }
         }
         r.render(px, g, t, others, hud, net?.playerSkins ?: emptyMap())
         bmp.setPixels(px, 0, r.W, 0, 0, r.W, r.H)

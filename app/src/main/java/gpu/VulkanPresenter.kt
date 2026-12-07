@@ -20,6 +20,36 @@ class VulkanPresenter private constructor(private var handle: Long, override val
         return ok
     }
 
+    // ---- open worlds from voxel meshes (vk_mesh.cpp); mirrors GlesPresenter.presentMesh ----
+    private var atlasRef: Array<IntArray>? = null; private var skyRef: IntArray? = null; private var atlasVersion = 0; private var skyVersion = 0
+    private val tileRefs = arrayOfNulls<TerrainBake.Tile>(MeshFrame.GPU_TILE_RING * MeshFrame.GPU_TILE_RING)
+
+    override val supportsMesh: Boolean get() { val h = handle; return h != 0L && VkNative.supportsMesh(h) }
+
+    override fun presentMesh(frame: MeshFrame, overlay: IntArray?, viewW: Int, viewH: Int): Boolean {
+        val h = handle
+        if (h == 0L) return false
+        val upAtlas = atlasRef !== frame.atlas
+        val upSky = skyRef !== frame.sky
+        val newTiles = frame.tiles.filter { tileRefs[MeshFrame.layerOf(it.cx, it.cy)] !== it }
+        val layers = IntArray(newTiles.size) { MeshFrame.layerOf(newTiles[it].cx, newTiles[it].cy) }
+        val mips = Array(newTiles.size * 4) { newTiles[it / 4].mips[it % 4] }
+        val chunks = Array(frame.chunks.size) { frame.chunks[it].verts }
+        val counts = IntArray(frame.chunks.size) { frame.chunks[it].count }
+        val aVer = if (upAtlas) atlasVersion + 1 else atlasVersion
+        val sVer = if (upSky) skyVersion + 1 else skyVersion
+        val r = VkNative.presentMesh(
+            h, frame.matrix, frame.uniforms, frame.post, aVer, if (upAtlas) frame.atlas else null, sVer, if (upSky) frame.sky else null, frame.skyW, frame.skyH,
+            layers, mips, frame.coarse, chunks, counts, frame.tileVerts, frame.tileVertCount, frame.farVerts, overlay, viewW, viewH
+        )
+        if (r == 1) { // drawn: what was sent is on the GPU now (a skipped frame uploads nothing, so it is sent again)
+            if (upAtlas) { atlasVersion = aVer; atlasRef = frame.atlas }
+            if (upSky) { skyVersion = sVer; skyRef = frame.sky }
+            for (t in newTiles) tileRefs[MeshFrame.layerOf(t.cx, t.cy)] = t
+        }
+        return r != 0
+    }
+
     override fun release() {
         val h = handle; handle = 0L
         if (h != 0L) VkNative.release(h)

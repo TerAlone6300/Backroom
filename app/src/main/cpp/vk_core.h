@@ -21,7 +21,7 @@
     X(GetPhysicalDeviceSurfaceSupportKHR) X(GetPhysicalDeviceSurfaceCapabilitiesKHR)                               \
     X(GetPhysicalDeviceSurfaceFormatsKHR) X(GetPhysicalDeviceSurfacePresentModesKHR)                               \
     X(EnumerateDeviceExtensionProperties) X(CreateDevice)                                                          \
-    X(GetDeviceProcAddr) X(DestroySurfaceKHR)
+    X(GetDeviceProcAddr) X(DestroySurfaceKHR) X(GetPhysicalDeviceFormatProperties)
 
 #define VK_DEVICE_FNS(X)                                                                                           \
     X(DestroyDevice) X(GetDeviceQueue) X(DeviceWaitIdle) X(CreateSwapchainKHR) X(DestroySwapchainKHR)              \
@@ -36,7 +36,11 @@
     X(DestroyCommandPool) X(AllocateCommandBuffers) X(BeginCommandBuffer) X(EndCommandBuffer)                      \
     X(CmdPipelineBarrier) X(CmdCopyBufferToImage) X(CmdBeginRenderPass) X(CmdEndRenderPass) X(CmdBindPipeline)    \
     X(CmdBindDescriptorSets) X(CmdSetViewport) X(CmdSetScissor) X(CmdDraw) X(CreateSemaphore)                      \
+    X(CmdBindVertexBuffers) X(CmdPushConstants)                                                                    \
     X(DestroySemaphore) X(CreateFence) X(DestroyFence) X(WaitForFences) X(ResetFences)
+
+/** Floats of the mesh uniform block `uP` (assets/shaders/mesh.glsl NU vec4s); core/MeshFrame.kt UNIFORMS is the same number. */
+constexpr int kMeshUniformFloats = 68 * 4;
 
 class VkFramePresenter {
 public:
@@ -72,6 +76,30 @@ public:
      * true also covers "skipped this frame" (window minimised, no image available within 100 ms).
      */
     bool present(const FrameInput& in, uint32_t viewW, uint32_t viewH);
+    /**
+     * An open world drawn from voxel meshes (core/MeshFrame.kt, assets/shaders/mesh.glsl): walls, baked ground, sky and the post effects are drawn here, the
+     * CPU's sprites / HUD ([overlay], 0xAARRGGBB with alpha) are laid over them. Every pointer is valid for the call only.
+     */
+    struct MeshInput {
+        const float* matrix = nullptr;    // 16 floats, column-major view-projection
+        const float* uniforms = nullptr;  // kMeshUniformFloats floats (68 vec4: frame, lamp parameters, lamp window), see mesh.glsl; [29] and [30] are filled in here with the view size
+        const float* post = nullptr;      // 4 floats: fade, grain amplitude, red pulse, flash
+        int atlasVersion = 0, atlasLayers = 0;
+        const uint32_t* atlas = nullptr;  // atlasLayers x 64 x 64; non-null only when the atlas has to be (re)uploaded
+        int skyVersion = 0; uint32_t skyW = 0, skyH = 0;
+        const uint32_t* sky = nullptr;    // skyW x skyH; non-null only when the sky has to be (re)uploaded
+        struct Tile { int layer; const uint32_t* mip[4]; };  // a newly baked ground tile: 272 x 272, 136, 68, 34
+        std::vector<Tile> tiles;
+        const uint32_t* coarse = nullptr; // 64 x 64 far-ground colours
+        const float* wallVerts = nullptr; uint32_t wallVertCount = 0;  // all chunk meshes, 7 floats per vertex
+        const float* tileVerts = nullptr; uint32_t tileVertCount = 0;
+        const float* farVerts = nullptr;  // 6 vertices
+        FrameFill overlay;                // frameW*frameH*4 bytes; empty = no overlay this frame
+    };
+    /** Draws a mesh frame. 0 = unrecoverable (stop using this presenter), 1 = drawn, 2 = skipped this frame (nothing was uploaded either). */
+    int presentMesh(const MeshInput& in, uint32_t viewW, uint32_t viewH);
+    /** True when this device can draw meshes (depth format, shaders and pipelines all created); decided in init(). */
+    bool supportsMesh() const { return meshOk_; }
     /** A frame the CPU drew (the scene data is empty and the shader just shows the frame). */
     bool present(const FrameFill& fill, uint32_t viewW, uint32_t viewH);
     void destroy();
@@ -117,6 +145,42 @@ private:
     bool makeImage(Image& im, VkFormat fmt, uint32_t w, uint32_t h, uint32_t layers, const char* what);
     bool makeStaging(Staging& s, VkDeviceSize bytes, const char* what);
     bool record(const Frame& f, uint32_t imageIndex, bool upFrame, bool upTex);
+
+    // ---- voxel-mesh path (vk_mesh.cpp) ----
+    struct Buf { VkBuffer buf = VK_NULL_HANDLE; VkDeviceMemory mem = VK_NULL_HANDLE; void* mapped = nullptr; VkDeviceSize size = 0; };
+    enum { P_SKY, P_FAR, P_TILE, P_WALL, P_OVERLAY, P_VIGNETTE, P_GRAIN_ADD, P_GRAIN_SUB, P_COUNT };
+    bool createMesh();
+    void destroyMesh();
+    void destroyMeshTargets();
+    bool ensureDepth();
+    bool makeBuffer(Buf& b, VkDeviceSize bytes, VkBufferUsageFlags usage, const char* what);
+    void freeBuffer(Buf& b);
+    bool makeMipImage(Image& im, VkFormat fmt, uint32_t w, uint32_t h, uint32_t layers, uint32_t mips, const char* what);
+    void freeImage(Image& im);
+    void updateMeshDescriptors();
+    bool recordMesh(const Frame& f, uint32_t imageIndex, const MeshInput& in, uint32_t wallVerts, uint32_t tileVerts, bool upAtlas, bool upSky,
+                    const std::vector<VkBufferImageCopy>& atlasCopies, const std::vector<VkBufferImageCopy>& skyCopies,
+                    const std::vector<VkBufferImageCopy>& tileCopies, bool upOverlay);
+    bool meshOk_ = false;
+    VkFormat depthFormat_ = VK_FORMAT_UNDEFINED;
+    VkRenderPass meshPass_ = VK_NULL_HANDLE;
+    VkDescriptorSetLayout meshSetLayout_ = VK_NULL_HANDLE;
+    VkPipelineLayout meshPipeLayout_ = VK_NULL_HANDLE;
+    VkShaderModule meshVert_ = VK_NULL_HANDLE, meshFrag_ = VK_NULL_HANDLE;
+    VkPipeline meshPipes_[P_COUNT] = {};
+    VkDescriptorPool meshPool_ = VK_NULL_HANDLE;
+    VkDescriptorSet meshSets_[kFrames] = {};
+    VkSampler meshMip_ = VK_NULL_HANDLE, meshSky_ = VK_NULL_HANDLE, meshRepeat_ = VK_NULL_HANDLE;
+    Image atlasTex_, tilesTex_, skyTex_, coarseTex_;  // frameTex_ is the overlay
+    bool tilesInit_ = false;
+    int atlasVersion_ = -1, skyVersion_ = -1;
+    uint32_t skyW_ = 2, skyH_ = 2;
+    uint32_t atlasLayers_ = 0;
+    Buf ubo_[kFrames], wall_[kFrames], dyn_[kFrames], coarseStage_[kFrames], upload_;
+    Image depth_;
+    VkExtent2D depthExtent_{};
+    std::vector<VkFramebuffer> meshFbs_;
+    uint32_t meshSeed_ = 0;
 
     std::string error_, deviceName_;
     SurfaceFactory factory_;
