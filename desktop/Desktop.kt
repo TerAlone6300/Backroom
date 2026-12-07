@@ -67,7 +67,7 @@ fun main(argv: Array<String>) {
         val me = runningJar(); if (me != null && args.size > 1 && applyUpdate(File(args[1]), me)) return
     }
     loadDesktopVersion()
-    Store.init(File(System.getProperty("user.home"), ".backrooms"))
+    Store.init(desktopDataDir())
 
     val cur = java.util.concurrent.atomic.AtomicReference(FrameBuf(Settings.frameW, Settings.frameH))
     val keys = ConcurrentHashMap.newKeySet<Int>()
