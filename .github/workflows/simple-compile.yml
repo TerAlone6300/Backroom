@@ -40,8 +40,8 @@ jobs:
       - name: Build backrooms.jar
         run: kotlinc app/src/main/java/core/*.kt app/src/main/java/core/levels/*.kt desktop/*.kt -include-runtime -d backrooms.jar
 
-      - name: Bundle models into the jar
-        run: jar uf backrooms.jar -C app/src/main/assets models
+      - name: Bundle models and language files into the jar
+        run: jar uf backrooms.jar -C app/src/main/assets models -C app/src/main/assets lang
 
       # The jar carries its own version (read by the in-game update check). Same number as the APK and the release tag: 1.0.<run number>.
       # This must happen BEFORE signing, because every file in a signed jar is covered by the signature.

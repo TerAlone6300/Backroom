@@ -1,0 +1,216 @@
+# Backrooms - English (United States)   [en_US.lang]
+# The reference language: every translatable text of the game has a key here.
+#
+# Format:   key=text        (one per line, UTF-8; lines starting with # are comments; \n is a new line)
+# Keep placeholders such as %d and %s exactly as they are.
+# The game looks a text up by its English wording, so when you reword a line here, change the matching text in the code too.
+
+
+# ===== Menus, buttons and screens =====
+menu.the_backrooms=THE BACKROOMS
+menu.pocket_edition_multiplayer=POCKET EDITION  ·  MULTIPLAYER
+menu.play=PLAY
+menu.multiplayer=MULTIPLAYER
+menu.options=OPTIONS
+menu.level_0_is_endless_and_empty_some=Level 0 is endless and empty. Some walls aren't solid — push into one to noclip out.
+menu.enter_play_arrow_on_the_left_edge=ENTER  play   ·   ARROW on the left edge  unlocked levels   ·   ESC  quit
+menu.unlocked_levels=UNLOCKED LEVELS
+menu.click_to_play=click to play
+menu.none=NONE
+menu.safe=SAFE
+menu.select_save=SELECT SAVE
+menu.new_game=NEW GAME
+menu.no_saves_yet_use_save_quit_in=No saves yet  ·  use  Save & Quit  in the pause menu (ESC)
+menu.back=BACK
+menu.type_the_server_address_host_or_host=Type the server address  (host  or  host:port)
+menu.server_ip=Server IP
+menu.join=JOIN
+menu.host_your_own_java_jar_backrooms_jar=Host your own:   java -jar backrooms.jar server
+menu.difficulty=DIFFICULTY
+menu.chosen_for_this_game_and_kept_in=Chosen for this game and kept in its save.   Click, or press 1 - 6.
+menu.field_of_view=FIELD OF VIEW
+menu.fog=FOG
+menu.frame_size=FRAME SIZE
+menu.difficulty_this_game=DIFFICULTY  ·  THIS GAME
+menu.hardcore_run_difficulty_is_locked=Hardcore run: difficulty is locked.
+menu.drag_the_sliders_left_right_fine_tune=drag the sliders  ·  LEFT / RIGHT  fine tune FOV
+menu.language=LANGUAGE
+menu.paused=PAUSED
+menu.resume=RESUME
+menu.save_quit=SAVE & QUIT
+menu.offline_solo=OFFLINE · SOLO
+menu.connecting=CONNECTING…
+menu.online_n_players=ONLINE · %d PLAYERS
+menu.isolated=ISOLATED
+menu.connection_lost=CONNECTION LOST
+menu.food=FOOD
+menu.esc_options=ESC  ≡  OPTIONS
+menu.the_manila_room=THE MANILA ROOM
+menu.isolation_lifted_you_are_not_alone=ISOLATION LIFTED  ·  you are not alone here
+menu.the_air_smells_of_old_paper=…the air smells of old paper
+menu.n0cl1pp1ng=N0CL1PP1NG…
+menu.noclipping=NOCLIPPING…
+menu.respawning=respawning…
+menu.mouse_look_wasd_move_shimmering_walls=MOUSE look  ·  WASD move  ·  shimmering walls aren't solid — push into one
+menu.192_168_1_5_or_host_port=192.168.1.5   or   host:port
+menu.join_server=Join server
+menu.join_2=Join
+menu.cancel=Cancel
+menu.delete_this_save=Delete this save?
+menu.delete=Delete
+menu.left_move_right_look_around_run_button=Left: move  ·  Right: look around  ·  RUN button: walk / run  ·  Back: pause
+menu.tap_to_play=tap to play
+menu.no_saves_yet_use_save_quit_in_2=No saves yet  ·  use  Save & Quit  in the pause menu
+menu.chosen_for_this_game_and_kept_in_2=Chosen for this game and kept in its save.
+menu.graphics=GRAPHICS
+menu.renderer=RENDERER
+menu.run=RUN
+menu.walk=WALK
+menu.eat=EAT
+menu.drink=DRINK
+menu.isolation_lifted_you_are_not_alone_2=ISOLATION LIFTED · you are not alone here
+menu.shimmering_walls_aren_t_solid_push=Shimmering walls aren't solid  ·  push into one to noclip
+menu.1_min=<1 min
+menu.n_min=%d min
+menu.s_played=%s played
+menu.custom=Custom
+menu.explore=EXPLORE
+menu.hardcore=HARDCORE
+menu.ration=RATION
+menu.almond_water=ALMOND WATER
+
+# ===== Difficulty names and descriptions =====
+difficulty.easy=Easy
+difficulty.fewer_slower_entities_longer_sprint=Fewer, slower entities. Longer sprint.
+difficulty.normal=Normal
+difficulty.the_intended_experience=The intended experience.
+difficulty.hard=Hard
+difficulty.more_faster_entities_shorter_sprint=More, faster entities. Shorter sprint.
+difficulty.nightmare=Nightmare
+difficulty.a_horde_faster_than_your_sprint=A horde, faster than your sprint.
+difficulty.explore=Explore
+difficulty.friendly_monsters_safe_levels=Friendly monsters. Safe levels.
+difficulty.hardcore=Hardcore
+difficulty.nightmare_one_life_death_leads_to_the=Nightmare, one life. Death leads to The Grave.
+
+# ===== Field of view / fog presets =====
+preset.off=Off
+preset.light=Light
+preset.default=Default
+preset.narrow=Narrow
+preset.quake_pro=Quake Pro
+
+# ===== In-game notices, arrival and death messages =====
+notice.you_slipped_out_of_reality=YOU SLIPPED OUT OF REALITY
+notice.you_were_caught=YOU WERE CAUGHT
+notice.level_11_effect_hostile_entities_are=LEVEL 11 EFFECT  ·  hostile entities are less likely to attack you
+notice.you_came_back=YOU CAME BACK
+notice.you_ate_a_ration=YOU ATE A RATION
+notice.almond_water_your_head_clears=ALMOND WATER  ·  your head clears
+notice.you_starved=YOU STARVED
+notice.you_are_hungry_find_food=YOU ARE HUNGRY  ·  find food
+notice.you_noclipped_through_the_wall=YOU NOCLIPPED THROUGH THE WALL
+notice.your_eyes_play_tricks_almond_water_or=YOUR EYES PLAY TRICKS  ·  almond water or the Manila Room helps
+notice.rests_here_the_champion_his_work_is=RESTS HERE THE CHAMPION  ·  HIS WORK IS DONE  ·  YOU ARE SAVED
+notice.the_warrior_face_your_fear=THE WARRIOR  ·  FACE YOUR FEAR
+notice.jerry_and_his_cult=JERRY AND HIS CULT
+notice.1_ration=+1 RATION
+notice.1_almond_water=+1 ALMOND WATER
+notice.you_died=YOU DIED
+notice.you_failed_the_trial=YOU FAILED THE TRIAL
+notice.the_warrior_takes_you_out_of_danger=THE WARRIOR TAKES YOU OUT OF DANGER
+notice.a_trial_awaits_climb_the_volcano_enter=A TRIAL AWAITS  ·  CLIMB THE VOLCANO, ENTER THE LAKE
+notice.back_where_you_fell_run=BACK WHERE YOU FELL  ·  RUN
+notice.you_passed_the_trial=YOU PASSED THE TRIAL
+notice.you_turned_your_back_on_the_trial=YOU TURNED YOUR BACK ON THE TRIAL
+notice.trial_1_the_dark_cave_tarantulas_tight=TRIAL 1  ·  THE DARK CAVE  ·  tarantulas, tight walls, no light
+notice.trial_2_the_waterfall_climb_and_do=TRIAL 2  ·  THE WATERFALL  ·  climb, and do not look down
+notice.trial_3_the_volcanic_tunnel_keep_off=TRIAL 3  ·  THE VOLCANIC TUNNEL  ·  keep off the lava
+notice.the_summit_enter_the_lake_to_accept=THE SUMMIT  ·  ENTER THE LAKE TO ACCEPT THE TRIAL
+notice.you_slipped_and_fell_start_the_climb=YOU SLIPPED AND FELL  ·  START THE CLIMB AGAIN
+notice.you_stepped_in_the_lava_back_to=YOU STEPPED IN THE LAVA  ·  BACK TO THE TUNNEL MOUTH
+notice.the_warrior_reworks_the_cave_around=THE WARRIOR REWORKS THE CAVE AROUND YOU
+
+# ===== Levels: label, name, description, entities =====
+level.level_0=LEVEL 0
+level.threshold=THRESHOLD
+level.endless_yellow_rooms_humming_lights=Endless yellow rooms. Humming lights. Nobody else can see you.
+level.level_1=LEVEL 1
+level.habitable_zone=HABITABLE ZONE
+level.cold_concrete_halls_something_is=Cold concrete halls. Something is breathing in the dark.
+level.hounds=HOUNDS
+level.level_2=LEVEL 2
+level.abandoned_utility_halls=ABANDONED UTILITY HALLS
+level.endless_maintenance_tunnels_long_since=Endless maintenance tunnels, long since left to rot.
+level.smilers_clumps_facelings_more=SMILERS, CLUMPS, FACELINGS, MORE
+level.level_3=LEVEL 3
+level.electrical_station=ELECTRICAL STATION
+level.humming_transformers_in_a_grid_of=Humming transformers in a grid of machines. Hunters follow the sparks.
+level.level_4=LEVEL 4
+level.abandoned_office=ABANDONED OFFICE
+level.dead_cubicles_stained_ceilings_someone=Dead cubicles, stained ceilings. Someone is still typing.
+level.skin_stealers=SKIN-STEALERS
+level.level_5=LEVEL 5
+level.terror_hotel=TERROR HOTEL
+level.red_carpet_endless_corridors_a_door=Red carpet, endless corridors, a door for every secret.
+level.smilers=SMILERS
+level.level_6=LEVEL 6
+level.lights_out=LIGHTS OUT
+level.pitch_dark_halls_your_lantern_is_all=Pitch-dark halls. Your lantern is all you have.
+level.level_11=LEVEL 11
+level.the_city_that_never_sleeps=THE CITY THAT NEVER SLEEPS
+level.endless_streets_lit_windows_hostile=Endless streets, lit windows. Hostile things keep their distance.
+level.smilers_hounds_facelings=SMILERS · HOUNDS · FACELINGS
+level.level_139=LEVEL 139
+level.the_warrior_s_trial=THE WARRIOR'S TRIAL
+level.a_tropical_island_a_silent_volcano_and=A tropical island, a silent volcano, and a Warrior who tests you.
+level.the_warrior_tarantulas=THE WARRIOR, TARANTULAS
+level.level_182=LEVEL 182
+level.city_of_dusk=CITY OF DUSK
+level.a_sunset_that_never_sets_over_empty=A sunset that never sets over empty concrete rooms.
+level.level_201=LEVEL 201
+level.the_threshold=THE THRESHOLD
+level.a_transit_between_depths_no_one_else=A transit between depths. No one else can reach you here.
+level.level_37=LEVEL 37
+level.sublimity=SUBLIMITY
+level.warm_tiled_halls_and_still_water=Warm tiled halls and still water. Finally, peace.
+level.level_75=LEVEL 75
+level.liminality=LIMINALITY
+level.sand_drifts_through_quiet_corridors=Sand drifts through quiet corridors. You have been here before.
+level.unnumbered=UNNUMBERED
+level.the_grave=THE GRAVE
+level.no_one_who_arrives_here_has_ever=No one who arrives here has ever been seen to leave.
+
+# ===== Options screens =====
+options.vsync=VSYNC
+options.on=ON
+options.off=OFF
+options.on_2=On
+options.quality=QUALITY
+options.fps_limit=FPS LIMIT
+options.lamp_light=LAMP LIGHT
+options.ult=ULT
+options.low=Low
+options.medium=Medium
+options.high=High
+options.ultimate=Ultimate
+options.even=Even
+options.low_fewer_rays_sprites_no_grain_high=Low = fewer rays/sprites, no grain. High = full fidelity.
+options.lamp_light_the_city_on_the_gpu=Lamp light (the City) on the GPU. Even = neighbouring lamps blend smoothly. Off = raycaster.
+
+# ===== More in-game notices =====
+notice.stand_still_and_wish_to_leave_a=STAND STILL AND WISH TO LEAVE  ·  a path of flowers will open
+notice.a_path_of_flagstones_opens_s_line=A PATH OF FLAGSTONES OPENS  ·  %s LINE THE WAY
+notice.you_followed_the_s=YOU FOLLOWED THE %s
+notice.you_followed_the_vines_through_the=YOU FOLLOWED THE VINES THROUGH THE ARCH
+
+# ===== Level 414 (Hortus Aeturnus) and its flowers =====
+level.level_414=LEVEL 414
+level.hortus_aeturnus=HORTUS AETURNUS
+level.a_garden_that_does_not_end_it=A garden that does not end. It is always spring here, and its people are kind.
+level.ivlania=IVLANIA
+level.dandelions=DANDELIONS
+level.pansies=PANSIES
+level.hibiscus=HIBISCUS
+level.morning_glories=MORNING GLORIES
+level.roses=ROSES

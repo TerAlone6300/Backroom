@@ -26,7 +26,7 @@ object Settings {
     /** Sticky points on the FPS slider (plus the continuous range). */
     val FPS_PRESETS = listOf(30, 60, 90, 120, 144, 240, 290)
     fun putFpsLimit(v: Int) { fpsLimit = if (v <= 0) 0 else v.coerceIn(FPS_MIN, FPS_MAX) }
-    fun fpsLimitName(v: Int = fpsLimit) = if (v <= 0) "Ultimate" else "$v"
+    fun fpsLimitName(v: Int = fpsLimit) = if (v <= 0) T("Ultimate") else "$v"
     /** Slider 0..1: left = 20, near right = 290, far right = Ultimate. */
     fun fpsLimitFrac(v: Int = fpsLimit): Double =
         if (v <= 0) 1.0 else ((v - FPS_MIN).toDouble() / (FPS_MAX - FPS_MIN)).coerceIn(0.0, 0.97)
@@ -72,7 +72,7 @@ object Settings {
     val FOG_PRESETS = listOf(0 to "Off", 50 to "Light", 100 to "Default")
     val fogScale get() = fog / 100.0
     fun putFog(f: Int) { fog = f.coerceIn(0, 100) }
-    fun fogName(f: Int = fog) = FOG_PRESETS.firstOrNull { it.first == f }?.let { "${it.second} ($f%)" } ?: "Custom ($f%)"
+    fun fogName(f: Int = fog) = FOG_PRESETS.firstOrNull { it.first == f }?.let { "${T(it.second)} ($f%)" } ?: "${T("Custom")} ($f%)"
     fun fogFromFrac(t: Double): Int {
         val f = (t.coerceIn(0.0, 1.0) * 100).roundToInt()
         return FOG_PRESETS.firstOrNull { abs(it.first - f) <= 3 }?.first ?: f
@@ -80,11 +80,11 @@ object Settings {
     val explore get() = DIFFS[diff].explore
     val hardcore get() = DIFFS[diff].hardcore
     /** Tag shown next to the FPS counter. */
-    fun modeTag() = if (explore) "  ·  EXPLORE" else if (hardcore) "  ·  HARDCORE" else ""
+    fun modeTag() = if (explore) "  ·  " + T("EXPLORE") else if (hardcore) "  ·  " + T("HARDCORE") else ""
     fun putDiff(i: Int) { diff = i.coerceIn(0, DIFFS.size - 1) }
     val PRESETS = listOf(30 to "Narrow", 60 to "Normal", 110 to "Quake Pro")
     fun set(f: Int) { fov = f.coerceIn(FOV_MIN, FOV_MAX) }
-    fun name(f: Int = fov) = PRESETS.firstOrNull { it.first == f }?.let { "${it.second} ($f)" } ?: "Custom ($f)"
+    fun name(f: Int = fov) = PRESETS.firstOrNull { it.first == f }?.let { "${T(it.second)} ($f)" } ?: "${T("Custom")} ($f)"
     fun frac(f: Int = fov) = (f - FOV_MIN).toDouble() / (FOV_MAX - FOV_MIN)
     /** Slider position 0..1 -> FOV; sticks to a preset when within 2 degrees of it. */
     fun fromFrac(t: Double): Int {

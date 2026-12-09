@@ -1,0 +1,5 @@
+# The languages the game offers in its language menu, in this order.
+# Format:   <code>=<name written in that language>
+# Each code needs a matching <code>.lang file in this folder (en_US.lang is the reference). Add a line here for every new language.
+en_US=English
+vi_VN=Tiếng Việt

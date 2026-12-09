@@ -12,7 +12,8 @@ import javax.swing.*
 import kotlin.math.*
 import kotlin.system.exitProcess
 
-private fun txt(g2: Graphics2D, s: String, x0: Int, y: Int, f: Font, col: Color, center: Boolean = true) {
+private fun txt(g2: Graphics2D, s0: String, x0: Int, y: Int, f: Font, col: Color, center: Boolean = true) {
+    val s = T(s0)
     g2.font = f
     val x = if (center) x0 - g2.fontMetrics.stringWidth(s) / 2 else x0
     g2.color = Color(0, 0, 0, 170); g2.drawString(s, x + 2, y + 2)
@@ -21,7 +22,8 @@ private fun txt(g2: Graphics2D, s: String, x0: Int, y: Int, f: Font, col: Color,
 
 private fun spaced(f: Font, tracking: Float) = f.deriveFont(mapOf(TextAttribute.TRACKING to tracking))
 
-private fun wrap(fm: FontMetrics, s: String, maxW: Int): List<String> {
+private fun wrap(fm: FontMetrics, s0: String, maxW: Int): List<String> {
+    val s = T(s0) // translate the whole text first, then break it into lines
     val out = ArrayList<String>(); var line = ""
     for (w in s.split(" ")) {
         val t = if (line.isEmpty()) w else "$line $w"
@@ -76,6 +78,7 @@ fun main(argv: Array<String>) {
     val ip = StringBuilder(args.firstOrNull() ?: "")
     var slot: String? = null; var optBack = Scr.MAIN; var saves: List<SaveData> = emptyList()
     var levelsOpen = false; var levelsAnim = 0.0; var scrollY = 0
+    var langOpen = false // Options > Language: the list of languages is showing instead of the options
     var fovR: Rectangle? = null; var fogR: Rectangle? = null; var slideId = 0 /* 0 none, 1 FOV, 2 fog */; var mpos = Point(-1, -1)
     val hits = ArrayList<Pair<Rectangle, () -> Unit>>() // rebuilt on every paint; the newest (topmost) one containing the click wins
     val robot = try { Robot() } catch (_: Exception) { null }
@@ -98,8 +101,8 @@ fun main(argv: Array<String>) {
     }
     fun pickDifficulty(i: Int) { if (i in DIFFS.indices) { Settings.putDiff(i); startGame(pendAddr, pendLv) } }
     fun openSaves() { saves = Store.list(); scrollY = 0; levelsOpen = false; scr = Scr.SAVES }
-    fun openOptions(from: Scr) { optBack = from; levelsOpen = false; scr = Scr.OPTIONS }
-    fun closeOptions() { Store.saveProfile(); scr = optBack }
+    fun openOptions(from: Scr) { optBack = from; levelsOpen = false; langOpen = false; scr = Scr.OPTIONS }
+    fun closeOptions() { Store.saveProfile(); langOpen = false; scr = optBack }
     fun pause() { scr = Scr.PAUSE; setCursor(false) }
     fun resume() { recenter = true; scr = Scr.GAME; setCursor(true) }
     fun saveAndQuit() {
@@ -108,7 +111,7 @@ fun main(argv: Array<String>) {
     }
     fun confirmDelete(s: SaveData) {
         val d = levelDef(s.level)
-        if (JOptionPane.showConfirmDialog(panel, "Delete this save?\n${d.name}  ·  ${s.info()}", "Backrooms", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+        if (JOptionPane.showConfirmDialog(panel, T("Delete this save?") + "\n${T(d.name)}  ·  ${s.info()}", "Backrooms", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
             Store.delete(s.id); saves = Store.list()
         }
     }
@@ -117,7 +120,7 @@ fun main(argv: Array<String>) {
             Scr.MAIN -> if (levelsOpen) levelsOpen = false else System.exit(0)
             Scr.SAVES, Scr.MULTI -> scr = Scr.MAIN
             Scr.DIFFICULTY -> scr = pickBack
-            Scr.OPTIONS -> closeOptions()
+            Scr.OPTIONS -> if (langOpen) langOpen = false else closeOptions()
             Scr.PAUSE -> resume()
             Scr.GAME -> pause()
         }
@@ -146,7 +149,8 @@ fun main(argv: Array<String>) {
         fun hit(rc: Rectangle, f: () -> Unit) { hits.add(rc to f) }
         fun hitClip(rc: Rectangle, area: Rectangle, f: () -> Unit) { val v = rc.intersection(area); if (!v.isEmpty) hit(v, f) }
 
-        fun btn(g2: Graphics2D, rc: Rectangle, label: String, primary: Boolean, col: Color, f: () -> Unit) {
+        fun btn(g2: Graphics2D, rc: Rectangle, label0: String, primary: Boolean, col: Color, f: () -> Unit) {
+            val label = T(label0)
             if (primary) { g2.paint = GradientPaint(0f, rc.y.toFloat(), col, 0f, (rc.y + rc.height).toFloat(), col.darker()); g2.fillRoundRect(rc.x, rc.y, rc.width, rc.height, 14, 14) }
             else {
                 g2.color = Color(0, 0, 0, 170); g2.fillRoundRect(rc.x, rc.y, rc.width, rc.height, 14, 14)
@@ -204,7 +208,7 @@ fun main(argv: Array<String>) {
                 hit(body) {}
                 val ul = LEVELS.filter { Progress.has(it.id) }
                 txt(g2, "UNLOCKED LEVELS", left + 16, 32, spaced(Font("SansSerif", Font.BOLD, max(12, hh / 44)), 0.25f), ac, false)
-                txt(g2, "${ul.size} / ${LEVELS.size}  ·  click to play", left + 16, 52, Font("SansSerif", Font.PLAIN, max(10, hh / 60)), Color(160, 155, 130), false)
+                txt(g2, "${ul.size} / ${LEVELS.size}  ·  ${T("click to play")}", left + 16, 52, Font("SansSerif", Font.PLAIN, max(10, hh / 60)), Color(160, 155, 130), false)
                 val lt = 66; val list = Rectangle(left, lt, pw - 2, hh - lt - 8); val rh = 64; val gp = 8
                 scrollY = scrollY.coerceIn(0, max(0, ul.size * (rh + gp) - list.height))
                 val oldClip = g2.clip; g2.clip = list
@@ -309,7 +313,7 @@ fun main(argv: Array<String>) {
                 val rc = Rectangle(x0 + (i % 2) * (cw + gx), (hh * 0.27).toInt() + (i / 2) * (ch + hh / 60), cw, ch)
                 g2.color = Color(0, 0, 0, 185); g2.fillRoundRect(rc.x, rc.y, rc.width, rc.height, 16, 16)
                 g2.stroke = BasicStroke(if (rc.contains(mpos)) 3.5f else 2f); g2.color = cols[i]; g2.drawRoundRect(rc.x, rc.y, rc.width, rc.height, 16, 16)
-                txt(g2, "${i + 1}   ${DIFFS[i].name.uppercase()}", rc.x + 16, rc.y + ch * 40 / 100, spaced(Font("SansSerif", Font.BOLD, hh / 28), 0.12f), cols[i], false)
+                txt(g2, "${i + 1}   ${T(DIFFS[i].name).uppercase()}", rc.x + 16, rc.y + ch * 40 / 100, spaced(Font("SansSerif", Font.BOLD, hh / 28), 0.12f), cols[i], false)
                 txt(g2, DIFFS[i].blurb, rc.x + 16, rc.y + ch * 78 / 100, Font("SansSerif", Font.PLAIN, hh / 50), Color(215, 208, 180), false)
                 hit(rc) { pickDifficulty(i) }
             }
@@ -317,36 +321,56 @@ fun main(argv: Array<String>) {
             btn(g2, Rectangle(cx - 90, hh - bb - hh / 40, 180, bb), "BACK", false, ac) { scr = pickBack }
         }
 
+        /** Options > Language: one button per language in lang/languages.lang; the current one is filled. Picking one switches at once. */
+        fun drawLanguage(g2: Graphics2D) {
+            val w = width; val hh = height; val cx = w / 2; val ac = Color(levelDef(0).accent)
+            dim(g2, 220, 200)
+            heading(g2, "LANGUAGE", ac, 0.15)
+            val langs = I18n.languages()
+            val cols = if (langs.size > 6) 2 else 1
+            val per = (langs.size + cols - 1) / cols
+            val bw = (w * 0.26).toInt(); val gap = hh / 60
+            val bh = min(hh / 14, ((hh * 0.55 - (per - 1) * gap) / per).toInt())
+            val x0 = cx - (cols * bw + (cols - 1) * gap) / 2; val y0 = (hh * 0.28).toInt()
+            langs.forEachIndexed { i, l ->
+                val col = i / per; val row = i % per
+                btn(g2, Rectangle(x0 + col * (bw + gap), y0 + row * (bh + gap), bw, bh), l.name.uppercase(), I18n.lang == l.code, ac) { I18n.lang = l.code; Store.saveProfile() }
+            }
+            val bb = hh / 14
+            btn(g2, Rectangle(cx - 80, hh - bb - hh / 40, 160, bb), "BACK", false, ac) { langOpen = false }
+        }
+
         fun drawOptions(g2: Graphics2D) {
+            if (langOpen) return drawLanguage(g2)
             val w = width; val hh = height; val cx = w / 2; val ac = Color(levelDef(0).accent)
             dim(g2, 220, 200)
             heading(g2, "OPTIONS", ac, 0.15)
             val tl = (w * 0.10).toInt(); val tr = (w * 0.55).toInt()
             fovR = slider(g2, "FIELD OF VIEW", Settings.name(), tl, tr, (hh * 0.30).toInt(), (hh * 0.38).toInt(), Settings.frac(),
-                Settings.PRESETS.map { (f, nm) -> Triple(Settings.frac(f), "$nm ($f)", Settings.fov == f) })
+                Settings.PRESETS.map { (f, nm) -> Triple(Settings.frac(f), "${T(nm)} ($f)", Settings.fov == f) })
             fogR = slider(g2, "FOG", Settings.fogName(), tl, tr, (hh * 0.56).toInt(), (hh * 0.64).toInt(), Settings.fog / 100.0,
                 Settings.FOG_PRESETS.map { (f, nm) -> Triple(f / 100.0, nm, Settings.fog == f) })
-            txt(g2, "FRAME SIZE  ·  ${Settings.frameH}p", tl, (hh * 0.52).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
+            txt(g2, "${T("FRAME SIZE")}  ·  ${Settings.frameH}p", tl, (hh * 0.52).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
             run { val fw = (tr - tl - 4 * 6) / 5; var fx = tl
                 for (f in Settings.FRAME_HEIGHTS) { btn(g2, Rectangle(fx, (hh * 0.535).toInt(), fw, hh / 18), "${f}p", Settings.frameH == f, ac) { Settings.putFrame(f); Store.saveProfile() }; fx += fw + 6 } }
-            txt(g2, "VSYNC  ·  ${if (Settings.vsync) "ON" else "OFF"}", tl, (hh * 0.62).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
+            txt(g2, "${T("VSYNC")}  ·  ${T(if (Settings.vsync) "ON" else "OFF")}", tl, (hh * 0.62).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
             run {
                 val bw = (tr - tl - 6) / 2
                 btn(g2, Rectangle(tl, (hh * 0.635).toInt(), bw, hh / 18), "ON", Settings.vsync, ac) { Settings.putVsync(true); Store.saveProfile() }
                 btn(g2, Rectangle(tl + bw + 6, (hh * 0.635).toInt(), bw, hh / 18), "OFF", !Settings.vsync, ac) { Settings.putVsync(false); Store.saveProfile() }
             }
-            txt(g2, "QUALITY  ·  ${Settings.QUALITY_NAMES[Settings.quality].uppercase()}", tl, (hh * 0.70).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
+            txt(g2, "${T("QUALITY")}  ·  ${T(Settings.QUALITY_NAMES[Settings.quality]).uppercase()}", tl, (hh * 0.70).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
             run {
                 val qn = Settings.QUALITY_NAMES.size
                 val qw = (tr - tl - (qn - 1) * 6) / qn; var qx = tl
                 for (qi in 0 until qn) {
-                    btn(g2, Rectangle(qx, (hh * 0.715).toInt(), qw, hh / 22), Settings.QUALITY_NAMES[qi].uppercase(), Settings.quality == qi, ac) {
+                    btn(g2, Rectangle(qx, (hh * 0.715).toInt(), qw, hh / 22), T(Settings.QUALITY_NAMES[qi]).uppercase(), Settings.quality == qi, ac) {
                         Settings.putQuality(qi); Store.saveProfile()
                     }
                     qx += qw + 6
                 }
             }
-            txt(g2, "FPS LIMIT  ·  ${Settings.fpsLimitName()}", tl, (hh * 0.78).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
+            txt(g2, "${T("FPS LIMIT")}  ·  ${Settings.fpsLimitName()}", tl, (hh * 0.78).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
             run {
                 val caps = listOf(30, 60, 90, 120, 144, 240, 0)
                 val cw = (tr - tl - (caps.size - 1) * 4) / caps.size; var cx0 = tl
@@ -363,7 +387,7 @@ fun main(argv: Array<String>) {
             val cols = arrayOf(Color(150, 200, 150), ac, Color(240, 160, 80), Color(235, 70, 55), Color(110, 210, 200), Color(200, 30, 30))
             for (i in DIFFS.indices) {
                 val lock = playing && (g.hardcoreRun || DIFFS[i].hardcore) // a run in progress keeps its difficulty; Hardcore cannot be switched on mid-run
-                if (lock) { btn(g2, Rectangle(dl, y, dw, bh), DIFFS[i].name.uppercase(), Settings.diff == i, Color(100, 100, 100)) {}; hits.removeAt(hits.size - 1) } else btn(g2, Rectangle(dl, y, dw, bh), DIFFS[i].name.uppercase(), Settings.diff == i, cols[i]) { Settings.putDiff(i); Store.saveProfile() }
+                if (lock) { btn(g2, Rectangle(dl, y, dw, bh), T(DIFFS[i].name).uppercase(), Settings.diff == i, Color(100, 100, 100)) {}; hits.removeAt(hits.size - 1) } else btn(g2, Rectangle(dl, y, dw, bh), T(DIFFS[i].name).uppercase(), Settings.diff == i, cols[i]) { Settings.putDiff(i); Store.saveProfile() }
                 y += bh + gp
             }
             txt(g2, if (playing && g.hardcoreRun) "Hardcore run: difficulty is locked." else DIFFS[Settings.diff].blurb, dl, y + hh / 30, Font("SansSerif", Font.ITALIC, hh / 50), Color(200, 195, 160), false)
@@ -371,16 +395,14 @@ fun main(argv: Array<String>) {
             txt(g2, "drag the sliders  ·  LEFT / RIGHT  fine tune FOV", cx, hh - hh / 9, Font("SansSerif", Font.ITALIC, hh / 56), Color(170, 165, 140))
             val bb = hh / 14
             btn(g2, Rectangle(cx - 200, hh - bb - hh / 40, 160, bb), "BACK", false, ac) { closeOptions() }
-            btn(g2, Rectangle(cx - 20, hh - bb - hh / 40, 320, bb), "LANGUAGE: " + I18n.langName(), false, ac) {
-                I18n.toggle(); Store.saveProfile()
-            }
+            btn(g2, Rectangle(cx - 20, hh - bb - hh / 40, 320, bb), "${T("LANGUAGE")}: ${I18n.langName()}", false, ac) { langOpen = true }
         }
 
         fun drawPause(g2: Graphics2D) {
             val w = width; val hh = height; val cx = w / 2; val d = levelDef(g.level); val ac = Color(d.accent)
             dim(g2, 190, 190)
             heading(g2, "PAUSED", ac, 0.21)
-            txt(g2, "${d.label}  ·  ${d.name}", cx, (hh * 0.28).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 40), 0.2f), Color(220, 212, 185))
+            txt(g2, "${T(d.label)}  ·  ${T(d.name)}", cx, (hh * 0.28).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 40), 0.2f), Color(220, 212, 185))
             val bw = (w * 0.28).toInt(); val bh = hh / 12; val gap = hh / 50; var y = (hh * 0.35).toInt()
             btn(g2, Rectangle(cx - bw / 2, y, bw, bh), "RESUME", true, ac) { resume() }; y += bh + gap
             btn(g2, Rectangle(cx - bw / 2, y, bw, bh), "OPTIONS", false, ac) { openOptions(Scr.PAUSE) }; y += bh + gap
@@ -393,11 +415,11 @@ fun main(argv: Array<String>) {
             val n = net
             val status = when {
                 n == null -> "OFFLINE · SOLO"; n.state == 0 -> "CONNECTING…"
-                n.state == 1 -> "ONLINE · ${n.others.size + 1} PLAYERS${if (g.isolated()) " · ISOLATED" else ""}"; else -> "CONNECTION LOST"
+                n.state == 1 -> Tf("ONLINE · %d PLAYERS", n.others.size + 1) + (if (g.isolated()) " · " + T("ISOLATED") else ""); else -> "CONNECTION LOST"
             }
             g2.color = Color(0, 0, 0, 120); g2.fillRoundRect(14, 14, sz * 19, sz * 4 + 18, 12, 12)
             g2.color = ac; g2.fillRoundRect(14, 14, 5, sz * 4 + 18, 4, 4)
-            txt(g2, "${d.label}  ·  ${d.name}", 30, 14 + sz + 6, spaced(Font("SansSerif", Font.BOLD, sz), 0.2f), ac, false)
+            txt(g2, "${T(d.label)}  ·  ${T(d.name)}", 30, 14 + sz + 6, spaced(Font("SansSerif", Font.BOLD, sz), 0.2f), ac, false)
             txt(g2, status, 30, 14 + 2 * sz + 10, Font("SansSerif", Font.PLAIN, sz - 1), Color(225, 215, 180), false)
             txt(g2, "${fps.toInt()} FPS" + Settings.modeTag(), 30, 14 + 3 * sz + 14, Font("SansSerif", Font.PLAIN, sz - 3), Color(160, 155, 130), false)
 
@@ -410,7 +432,7 @@ fun main(argv: Array<String>) {
             g2.color = Color(255, 255, 255, 110); g2.fillRect(bx0, fy + sz / 2 + 1, bw0, 7)
             g2.color = if (low && (System.currentTimeMillis() / 300) % 2 == 0L) Color(235, 70, 55) else if (low) Color(210, 90, 60) else Color(240, 170, 70)
             g2.fillRect(bx0, fy + sz / 2 + 1, (bw0 * g.hunger).toInt(), 7)
-            txt(g2, "E  RATION ×${g.rations}     Q  ALMOND WATER ×${g.water}", 26, fy + sz * 2 + 4, Font("SansSerif", Font.PLAIN, max(9, sz - 3)), Color(240, 200, 120), false)
+            txt(g2, "E  ${T("RATION")} ×${g.rations}     Q  ${T("ALMOND WATER")} ×${g.water}", 26, fy + sz * 2 + 4, Font("SansSerif", Font.PLAIN, max(9, sz - 3)), Color(240, 200, 120), false)
             }
             if (g.noticeT > 0) txt(g2, g.notice, w / 2, (hh * 0.74).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 38), 0.08f), Color(255, 236, 180, (min(1.0, g.noticeT) * 255).toInt()))
 
@@ -464,8 +486,8 @@ fun main(argv: Array<String>) {
                 in KeyEvent.VK_1..KeyEvent.VK_6 -> if (scr == Scr.DIFFICULTY) pickDifficulty(e.keyCode - KeyEvent.VK_1)
                 KeyEvent.VK_E -> if (scr == Scr.GAME) g.eatReq = true
                 KeyEvent.VK_Q -> if (scr == Scr.GAME) g.drinkReq = true
-                KeyEvent.VK_LEFT -> if (scr == Scr.OPTIONS) { Settings.set(Settings.fov - 1); Store.saveProfile() }
-                KeyEvent.VK_RIGHT -> if (scr == Scr.OPTIONS) { Settings.set(Settings.fov + 1); Store.saveProfile() }
+                KeyEvent.VK_LEFT -> if (scr == Scr.OPTIONS && !langOpen) { Settings.set(Settings.fov - 1); Store.saveProfile() }
+                KeyEvent.VK_RIGHT -> if (scr == Scr.OPTIONS && !langOpen) { Settings.set(Settings.fov + 1); Store.saveProfile() }
             }
             keys.add(e.keyCode)
         }

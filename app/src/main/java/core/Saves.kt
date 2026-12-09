@@ -24,8 +24,8 @@ class SaveData(val id: String, val stamp: Long, val level: Int, val x: Double, v
     val hardcore get() = DIFFS.getOrNull(diff)?.hardcore == true
     fun info(): String {
         val m = (playSec / 60).toInt()
-        val t = if (m < 1) "<1 min" else if (m < 60) "$m min" else "${m / 60}h ${"%02d".format(m % 60)}m"
-        return "${java.text.SimpleDateFormat("MMM d, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(stamp))}  ·  $t played"
+        val t = if (m < 1) T("<1 min") else if (m < 60) Tf("%d min", m) else "${m / 60}h ${"%02d".format(m % 60)}m"
+        return "${java.text.SimpleDateFormat("MMM d, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(stamp))}  ·  ${Tf("%s played", t)}"
     }
 }
 

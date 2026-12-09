@@ -159,8 +159,8 @@ class Game {
         val p = Hortus.path
         if (p == null) {
             if (abs(fwd) > 0.05 || abs(str) > 0.05) wishT = max(0.0, wishT - dt * 2) else wishT += dt
-            if (wishT >= WISH_SECONDS) { wishT = 0.0; Hortus.openPath(x, y, a)?.let { say("A PATH OF FLAGSTONES OPENS  ·  ${it.exit.flower} LINE THE WAY") } }
-        } else if (p.reached(x, y)) enter(p.exit.level, "YOU FOLLOWED THE ${p.exit.flower}")
+            if (wishT >= WISH_SECONDS) { wishT = 0.0; Hortus.openPath(x, y, a)?.let { say(Tf("A PATH OF FLAGSTONES OPENS  ·  %s LINE THE WAY", T(it.exit.flower))) } }
+        } else if (p.reached(x, y)) enter(p.exit.level, Tf("YOU FOLLOWED THE %s", T(p.exit.flower)))
         else if (hypot(p.end[0] + 0.5 - x, p.end[1] + 0.5 - y) > 70) { Hortus.path = null; wishT = 0.0 } // you wandered off: the wish fades
     }
 
