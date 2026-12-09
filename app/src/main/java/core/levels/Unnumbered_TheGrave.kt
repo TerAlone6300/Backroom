@@ -9,7 +9,7 @@ const val LV_GRAVE = -1 // unnumbered: the only way in is death in a Hardcore ru
  *  fields of headstones, a city-sized complex of mortuary shelves, a colossal sword in a flooded crater, and, far off on the horizon, a machine
  *  like hundreds of cathedrals on tank treads and a statue of an eight-armed being cradling a singularity. */
 object LevelUnnumberedGrave : LevelSpec {
-    override val def = LevelDef(LV_GRAVE, "UNNUMBERED", "THE GRAVE", "No one who arrives here has ever been seen to leave.", "NONE", 0, 0, 8, 0.85, 0.0, 0.0006,
+    override val def = LevelDef(LV_GRAVE, "level.unnumbered", "level.the_grave", "level.no_one_who_arrives_here_has_ever", "menu.none", 0, 0, 8, 0.85, 0.0, 0.0006,
         intArrayOf(228, 236, 255), 0xB8C4E8, safe = true, unlisted = true, danger = 0)
     override val noclip = intArrayOf()                      // no exit
     override val flicker = doubleArrayOf(0.0, 0.0, 1.0)     // no lamps: moonlight only

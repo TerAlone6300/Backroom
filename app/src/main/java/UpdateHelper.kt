@@ -62,7 +62,7 @@ class UpdateHelper(private val act: Activity) {
                 r.assetUrl
             )
             .setPositiveButton("Open browser") { _, _ -> openInBrowser(r.assetUrl) }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(T("menu.cancel"), null)
             .show()
     }
 

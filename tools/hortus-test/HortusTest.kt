@@ -62,7 +62,7 @@ fun main() {
     check(p2 != null && Hortus.path == null, "wandering far away lets the path fade")
     // every destination exists and has its own flower
     check(Garden.EXITS.map { it.flower }.toSet().size == Garden.EXITS.size && Garden.EXITS.size == 5 && S_FLOWER + Garden.EXITS.size - 1 < S_CUBE, "5 destinations, 5 different flowers, sprite codes do not collide")
-    check(Garden.EXITS.all { levelSpec(it.level).def.id == it.level && levelSpec(it.level).def.safe && it.level != LV_HORTUS } && Garden.EXITS.first { it.flower == "DANDELIONS" }.level == 11, "every path leads to a safe level; Dandelions lead to Level 11, as on the level's page")
+    check(Garden.EXITS.all { levelSpec(it.level).def.id == it.level && levelSpec(it.level).def.safe && it.level != LV_HORTUS } && Garden.EXITS.first { it.flower == "level.dandelions" }.level == 11, "every path leads to a safe level; Dandelions lead to Level 11, as on the level's page")
 
     println("4. the Ivlania")
     useWorld(777); val g3 = Game(); g3.enter(LV_HORTUS)

@@ -4,7 +4,7 @@ import kotlin.math.*
 
 /** Level 5: Terror Hotel. Everything specific to this level lives here: definition, maze, textures, flicker, noclip links. */
 object Level05TerrorHotel : LevelSpec {
-    override val def = LevelDef(5, "LEVEL 5", "TERROR HOTEL", "Red carpet, endless corridors, a door for every secret.", "SMILERS", 2, 3, 4, 0.08, 0.45, 0.026, intArrayOf(256, 225, 190), 0xD04A4A, danger = 2)
+    override val def = LevelDef(5, "level.level_5", "level.terror_hotel", "level.red_carpet_endless_corridors_a_door", "level.smilers", 2, 3, 4, 0.08, 0.45, 0.026, intArrayOf(256, 225, 190), 0xD04A4A, danger = 2)
     override val noclip = intArrayOf(3, 4, 6, 6)
     override val flicker = doubleArrayOf(0.18, 0.30, 0.38)
 

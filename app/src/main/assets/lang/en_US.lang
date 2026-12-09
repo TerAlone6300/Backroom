@@ -1,10 +1,10 @@
 # Backrooms - English (United States)   [en_US.lang]
-# The reference language: every translatable text of the game has a key here.
+# The reference language: every text the game shows has a key here, and the code asks for the key, e.g. T("menu.play").
 #
 # Format:   key=text        (one per line, UTF-8; lines starting with # are comments; \n is a new line)
 # Keep placeholders such as %d and %s exactly as they are.
-# The game looks a text up by its English wording, so when you reword a line here, change the matching text in the code too.
-
+# A key must appear only once in a file. To add a text: add its key here, then use T("key") (or Tf("key", args)) in the code.
+# Run  python3 tools/check_lang.py  to check the language files against the code.
 
 # ===== Menus, buttons and screens =====
 menu.the_backrooms=THE BACKROOMS
@@ -20,14 +20,14 @@ menu.none=NONE
 menu.safe=SAFE
 menu.select_save=SELECT SAVE
 menu.new_game=NEW GAME
-menu.no_saves_yet_use_save_quit_in=No saves yet  ·  use  Save & Quit  in the pause menu (ESC)
+menu.no_saves_yet_desktop=No saves yet  ·  use  Save & Quit  in the pause menu (ESC)
 menu.back=BACK
 menu.type_the_server_address_host_or_host=Type the server address  (host  or  host:port)
 menu.server_ip=Server IP
 menu.join=JOIN
 menu.host_your_own_java_jar_backrooms_jar=Host your own:   java -jar backrooms.jar server
 menu.difficulty=DIFFICULTY
-menu.chosen_for_this_game_and_kept_in=Chosen for this game and kept in its save.   Click, or press 1 - 6.
+menu.difficulty_chosen_desktop=Chosen for this game and kept in its save.   Click, or press 1 - 6.
 menu.field_of_view=FIELD OF VIEW
 menu.fog=FOG
 menu.frame_size=FRAME SIZE
@@ -46,29 +46,29 @@ menu.connection_lost=CONNECTION LOST
 menu.food=FOOD
 menu.esc_options=ESC  ≡  OPTIONS
 menu.the_manila_room=THE MANILA ROOM
-menu.isolation_lifted_you_are_not_alone=ISOLATION LIFTED  ·  you are not alone here
+menu.isolation_lifted_desktop=ISOLATION LIFTED  ·  you are not alone here
 menu.the_air_smells_of_old_paper=…the air smells of old paper
 menu.n0cl1pp1ng=N0CL1PP1NG…
 menu.noclipping=NOCLIPPING…
 menu.respawning=respawning…
 menu.mouse_look_wasd_move_shimmering_walls=MOUSE look  ·  WASD move  ·  shimmering walls aren't solid — push into one
-menu.192_168_1_5_or_host_port=192.168.1.5   or   host:port
+menu.server_address_hint=192.168.1.5   or   host:port
 menu.join_server=Join server
-menu.join_2=Join
+menu.join_dialog=Join
 menu.cancel=Cancel
 menu.delete_this_save=Delete this save?
 menu.delete=Delete
 menu.left_move_right_look_around_run_button=Left: move  ·  Right: look around  ·  RUN button: walk / run  ·  Back: pause
 menu.tap_to_play=tap to play
-menu.no_saves_yet_use_save_quit_in_2=No saves yet  ·  use  Save & Quit  in the pause menu
-menu.chosen_for_this_game_and_kept_in_2=Chosen for this game and kept in its save.
+menu.no_saves_yet_android=No saves yet  ·  use  Save & Quit  in the pause menu
+menu.difficulty_chosen_android=Chosen for this game and kept in its save.
 menu.graphics=GRAPHICS
 menu.renderer=RENDERER
 menu.run=RUN
 menu.walk=WALK
 menu.eat=EAT
 menu.drink=DRINK
-menu.isolation_lifted_you_are_not_alone_2=ISOLATION LIFTED · you are not alone here
+menu.isolation_lifted_android=ISOLATION LIFTED · you are not alone here
 menu.shimmering_walls_aren_t_solid_push=Shimmering walls aren't solid  ·  push into one to noclip
 menu.1_min=<1 min
 menu.n_min=%d min
@@ -185,7 +185,7 @@ level.no_one_who_arrives_here_has_ever=No one who arrives here has ever been see
 options.vsync=VSYNC
 options.on=ON
 options.off=OFF
-options.on_2=On
+options.lamp_on=On
 options.quality=QUALITY
 options.fps_limit=FPS LIMIT
 options.lamp_light=LAMP LIGHT

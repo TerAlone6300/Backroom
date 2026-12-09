@@ -10,7 +10,7 @@ import kotlin.math.*
  *  At the summit, step into the crater lake to accept the trial and leave. Refuse (walk into the sea) or die and you are sent back to the
  *  dangerous situation you came from. A fall from the ledge or a step in the lava only sends you back to the start of that trial. No noclip walls. */
 object Level139WarriorsTrial : LevelSpec {
-    override val def = LevelDef(139, "LEVEL 139", "THE WARRIOR'S TRIAL", "A tropical island, a silent volcano, and a Warrior who tests you.", "THE WARRIOR, TARANTULAS", 0, 0, 8, 1.10, 0.0, 0.0004,
+    override val def = LevelDef(139, "level.level_139", "level.the_warrior_s_trial", "level.a_tropical_island_a_silent_volcano_and", "level.the_warrior_tarantulas", 0, 0, 8, 1.10, 0.0, 0.0004,
         intArrayOf(255, 252, 244), 0xFF8A3D, danger = 2)
     override val noclip = intArrayOf()
     override val flicker = doubleArrayOf(0.0, 0.0, 1.0) // every lamp dead: daylight only

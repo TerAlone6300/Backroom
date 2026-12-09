@@ -14,7 +14,7 @@ class Game {
     var dead = false; var deadT = 0.0; var danger = 0.0
     var near = 0.0; var manilaNear = 0.0; var manilaT = 0.0
     var presence = 0.0 // 0..1: how close the nearest entity is; lamps stutter more the closer it gets
-    var noclip = 0.0; var flash = 0.0; var arrival = "YOU SLIPPED OUT OF REALITY"
+    var noclip = 0.0; var flash = 0.0; var arrival = "notice.you_slipped_out_of_reality"
     var playSec = 0.0 // total time actually played (paused time does not count), stored in saves
     val entities = CopyOnWriteArrayList<Entity>()
     // food, supplies, hallucinations
@@ -36,7 +36,7 @@ class Game {
     private var trialT = 0.0; private var warnTrial = false; private var warnReworked = false
     private var warnHungry = false; private var warnHallu = false; private var warnJerry = false
     private val roomsDone = HashSet<Long>(); private var roomT = 0.0
-    var notice = ""; @Volatile var noticeT = 0.0; var deathMsg = "YOU WERE CAUGHT"
+    var notice = ""; @Volatile var noticeT = 0.0; var deathMsg = "notice.you_were_caught"
     fun say(s: String) { notice = s; noticeT = 3.5 }
     init { enter(0) }
 
@@ -68,11 +68,11 @@ class Game {
         return cx to cy
     }
 
-    fun enter(lv: Int, arrived: String = "YOU SLIPPED OUT OF REALITY") {
+    fun enter(lv: Int, arrived: String = "notice.you_slipped_out_of_reality") {
         level = lv; levelT = 0.0; dead = false; deadT = 0.0; danger = 0.0; noclip = 0.0; arrival = arrived; resetLevelState()
         if (lv == LV_CITY) City.warm()
-        if (lv == LV_CITY) say("LEVEL 11 EFFECT  ·  hostile entities are less likely to attack you")
-        if (lv == LV_HORTUS) say("STAND STILL AND WISH TO LEAVE  ·  a path of flowers will open")
+        if (lv == LV_CITY) say("notice.level_11_effect_hostile_entities_are")
+        if (lv == LV_HORTUS) say("notice.stand_still_and_wish_to_leave_a")
         stamina = 1.0; exhausted = false; pitch = 0.0; a = Math.random() * 6.283
         remember(lv)
         // Level 0: you land somewhere in the endless maze, a few minutes' walk from the (unique) Manila Room.
@@ -159,8 +159,8 @@ class Game {
         val p = Hortus.path
         if (p == null) {
             if (abs(fwd) > 0.05 || abs(str) > 0.05) wishT = max(0.0, wishT - dt * 2) else wishT += dt
-            if (wishT >= WISH_SECONDS) { wishT = 0.0; Hortus.openPath(x, y, a)?.let { say(Tf("A PATH OF FLAGSTONES OPENS  ·  %s LINE THE WAY", T(it.exit.flower))) } }
-        } else if (p.reached(x, y)) enter(p.exit.level, Tf("YOU FOLLOWED THE %s", T(p.exit.flower)))
+            if (wishT >= WISH_SECONDS) { wishT = 0.0; Hortus.openPath(x, y, a)?.let { say(Tf("notice.a_path_of_flagstones_opens_s_line", T(it.exit.flower))) } }
+        } else if (p.reached(x, y)) enter(p.exit.level, Tf("notice.you_followed_the_s", T(p.exit.flower)))
         else if (hypot(p.end[0] + 0.5 - x, p.end[1] + 0.5 - y) > 70) { Hortus.path = null; wishT = 0.0 } // you wandered off: the wish fades
     }
 
@@ -211,7 +211,7 @@ class Game {
     fun restore(s: SaveData) {
         useWorld(s.seed) // the world the save was played in
         level = if (levelExists(s.level)) s.level else 0; levelT = 0.0; dead = false; deadT = 0.0; danger = 0.0; noclip = 0.0
-        arrival = "YOU CAME BACK"; stamina = s.stamina.coerceIn(0.0, 1.0); exhausted = false
+        arrival = "notice.you_came_back"; stamina = s.stamina.coerceIn(0.0, 1.0); exhausted = false
         a = s.a; pitch = s.pitch.coerceIn(-1.0, 1.0); playSec = s.playSec
         Settings.putDiff(s.diff); hardcoreRun = Settings.hardcore // a save carries its difficulty
         resetLevelState(); hunger = s.hunger.coerceIn(0.0, 1.0); rations = s.rations.coerceIn(0, 9); water = s.water.coerceIn(0, 9); lobbyT = s.lobbyT.coerceAtLeast(0.0); starveT = 0.0
@@ -226,8 +226,8 @@ class Game {
         grace = max(0.0, grace - dt)
         if (dead) { deadT += dt; if (deadT > 3.5) afterDeath(); return }
         val dif = DIFFS[Settings.diff]
-        if (eatReq) { eatReq = false; if (rations > 0) { rations--; hunger = min(1.0, hunger + 0.35); say("YOU ATE A RATION") } }
-        if (drinkReq) { drinkReq = false; if (water > 0) { water--; hunger = min(1.0, hunger + 0.08); lobbyT = 0.0; halluc = 0.0; ghosts.clear(); say("ALMOND WATER  ·  your head clears") } }
+        if (eatReq) { eatReq = false; if (rations > 0) { rations--; hunger = min(1.0, hunger + 0.35); say("notice.you_ate_a_ration") } }
+        if (drinkReq) { drinkReq = false; if (water > 0) { water--; hunger = min(1.0, hunger + 0.08); lobbyT = 0.0; halluc = 0.0; ghosts.clear(); say("notice.almond_water_your_head_clears") } }
         a += turn * dt
         pitch = pitch.coerceIn(-1.0, 1.0)
         var f = fwd; var s = str
@@ -238,8 +238,8 @@ class Game {
         // food: full to empty in about 18 minutes of walking; hungry = slower recovery, starving = slower and, eventually, fatal. Explore has no hunger (stamina still applies).
         if (dif.explore || level == LV_GRAVE) hunger = 1.0 else hunger = max(0.0, hunger - (0.0009 + (if (run) 0.0012 else 0.0)) * dif.hunger * dt)
         starveT = if (hunger <= 0.0) starveT + dt else 0.0
-        if (starveT > 75) { dead = true; deadT = 0.0; deathMsg = "YOU STARVED"; return }
-        if (hunger < 0.2 && !warnHungry) { warnHungry = true; say("YOU ARE HUNGRY  ·  find food") } else if (hunger > 0.4) warnHungry = false
+        if (starveT > 75) { dead = true; deadT = 0.0; deathMsg = "notice.you_starved"; return }
+        if (hunger < 0.2 && !warnHungry) { warnHungry = true; say("notice.you_are_hungry_find_food") } else if (hunger > 0.4) warnHungry = false
         if (run) { stamina -= 0.10 * dif.drain * dt; if (stamina <= 0) { stamina = 0.0; exhausted = true } }
         else { stamina = min(1.0, stamina + 0.20 * dif.regen * (if (hunger < 0.2) 0.6 else 1.0) * dt); if (exhausted && stamina > 0.3) exhausted = false }
         val onLedge = level == LV_WARRIOR && (Island.cell(floor(x).toInt(), floor(y).toInt()) and Island.C_LEDGE) != 0
@@ -260,7 +260,7 @@ class Game {
             }
         }
         noclip = if (pushing) min(1.0, noclip + dt / 2.2) else max(0.0, noclip - dt * 1.2)
-        if (noclip >= 1.0) { enter(noclipTarget(), "YOU NOCLIPPED THROUGH THE WALL"); flash = 1.0; return }
+        if (noclip >= 1.0) { enter(noclipTarget(), "notice.you_noclipped_through_the_wall"); flash = 1.0; return }
 
         near = (NOCLIPS[level] ?: emptyList()).minOfOrNull { hypot(it[0] + 0.5 - x, it[1] + 0.5 - y) }.let { if (it == null) 0.0 else (1 - it / 22).coerceIn(0.0, 1.0) }
         val inM = level == 0 && Manila.inside(x, y)
@@ -270,10 +270,10 @@ class Game {
         // The Lobby gets to you: stay in its open halls too long and you start seeing things. Almond water or the Manila Room clears your head.
         if (dif.explore) lobbyT = 0.0 else if (level == 0) lobbyT = if (inM) max(0.0, lobbyT - dt * 2) else lobbyT + dt
         halluc += (((lobbyT - 240) / 300).coerceIn(0.0, 1.0) - halluc) * min(1.0, dt * 0.5)
-        if (halluc > 0.08 && !warnHallu) { warnHallu = true; say("YOUR EYES PLAY TRICKS  ·  almond water or the Manila Room helps") } else if (halluc < 0.02) warnHallu = false
+        if (halluc > 0.08 && !warnHallu) { warnHallu = true; say("notice.your_eyes_play_tricks_almond_water_or") } else if (halluc < 0.02) warnHallu = false
         updateGhosts(dt)
         updateRooms(dt)
-        if (level == LV_GRAVE && !warnGrave && levelT > 9.0) { warnGrave = true; say("RESTS HERE THE CHAMPION  ·  HIS WORK IS DONE  ·  YOU ARE SAVED") }
+        if (level == LV_GRAVE && !warnGrave && levelT > 9.0) { warnGrave = true; say("notice.rests_here_the_champion_his_work_is") }
         if (level == LV_WARRIOR) updateTrial(dt)
 
         var dg = 0.0; var pr = 0.0
@@ -344,9 +344,9 @@ class Game {
                 e.x = r.first; e.y = r.second
                 if (e.chase) dg = max(dg, 1 - d / 9)
             } else if (e.type == E_WARRIOR) { // The Warrior stands at the foot of the volcano and watches
-                if (d < 9 && !warnTrial) { warnTrial = true; say("THE WARRIOR  ·  FACE YOUR FEAR") }
+                if (d < 9 && !warnTrial) { warnTrial = true; say("notice.the_warrior_face_your_fear") }
             } else if (e.type == E_JERRY) { // Jerry sits in his room and watches; the cult around him chants
-                if (d < 7 && !warnJerry) { warnJerry = true; say("JERRY AND HIS CULT") }
+                if (d < 7 && !warnJerry) { warnJerry = true; say("notice.jerry_and_his_cult") }
             } else if (e.type == E_CULTIST) {
             } else if (awake) { // Smiler: only moves while you are NOT looking at it, drifts through walls (a building's Smiler stays inside it)
                 var df = (atan2(e.y - y, e.x - x) - a) % (2 * PI)
@@ -355,7 +355,7 @@ class Game {
                 if (!seen) { e.x += ex / d * 1.9 * dif.speed * dt; e.y += ey / d * 1.9 * dif.speed * dt } else dg = max(dg, 1 - d / 14)
                 if (smilerHome != null) { e.x = e.x.coerceIn(smilerHome[0] + 1.0, smilerHome[2].toDouble()); e.y = e.y.coerceIn(smilerHome[1] + 1.0, smilerHome[3].toDouble()) }
             }
-            if (awake && grace <= 0.0 && d < dif.catchR && isLethal(e)) { dead = true; deadT = 0.0; deathMsg = "YOU WERE CAUGHT" }
+            if (awake && grace <= 0.0 && d < dif.catchR && isLethal(e)) { dead = true; deadT = 0.0; deathMsg = "notice.you_were_caught" }
         }
         danger = dg.coerceIn(0.0, 1.0)
         presence += (pr - presence) * min(1.0, dt * 3)
@@ -365,24 +365,24 @@ class Game {
         if (cx0 != scanX || cy0 != scanY) rescan(cx0, cy0)
         for (sp in supplies) if (!dif.explore && hypot(sp.x + 0.5 - x, sp.y + 0.5 - y) < 0.75 && (if (sp.type == 1) rations else water) < 9) {
             taken.add(cellKey(sp.x, sp.y)); if (sp.type == 1) rations++ else water++
-            say(if (sp.type == 1) "+1 RATION" else "+1 ALMOND WATER"); scanX = Int.MIN_VALUE
+            say(if (sp.type == 1) "notice.1_ration" else "notice.1_almond_water"); scanX = Int.MIN_VALUE
         }
         // Level 414: the arch at the end of the vines leads into the garden; in the garden, wishing to leave opens the way out
-        for (o in garden) if (o.type == Garden.T_GATE && hypot(o.x + 0.5 - x, o.y + 0.5 - y) < 0.8) { enter(LV_HORTUS, "YOU FOLLOWED THE VINES THROUGH THE ARCH"); return }
+        for (o in garden) if (o.type == Garden.T_GATE && hypot(o.x + 0.5 - x, o.y + 0.5 - y) < 0.8) { enter(LV_HORTUS, "notice.you_followed_the_vines_through_the"); return }
         if (level == LV_HORTUS) updateGarden(dt, fwd, str)
     }
 
     /** After the death animation: the trial pulls you out of danger on Class 3+ levels (sometimes), or you simply start over. */
     private fun afterDeath() {
-        if (hardcoreRun && level != LV_GRAVE) { origin = null; enter(LV_GRAVE, "YOU DIED"); return } // one life: the Grave has no exit
-        if (level == LV_WARRIOR) { returnFromTrial("YOU FAILED THE TRIAL"); return }
+        if (hardcoreRun && level != LV_GRAVE) { origin = null; enter(LV_GRAVE, "notice.you_died"); return } // one life: the Grave has no exit
+        if (level == LV_WARRIOR) { returnFromTrial("notice.you_failed_the_trial"); return }
         if (!Settings.explore && levelDef(level).danger >= 3 && Math.random() < 0.4) { enterTrial(); return }
         hunger = max(hunger, 0.5); starveT = 0.0; enter(level)
     }
     private fun enterTrial() {
         origin = Origin(level, x, y, a, pitch, entities.map { it.copy() })
-        enter(LV_WARRIOR, "THE WARRIOR TAKES YOU OUT OF DANGER")
-        say("A TRIAL AWAITS  ·  CLIMB THE VOLCANO, ENTER THE LAKE")
+        enter(LV_WARRIOR, "notice.the_warrior_takes_you_out_of_danger")
+        say("notice.a_trial_awaits_climb_the_volcano_enter")
     }
     /** Refusing or failing the trial sends you back to the danger you came from (Level 0 if you never came from one). */
     private fun returnFromTrial(msg: String) {
@@ -392,7 +392,7 @@ class Game {
         x = o.x; y = o.y; a = o.a; pitch = o.pitch
         entities.clear(); entities.addAll(o.ents.map { it.copy() })
         hunger = max(hunger, 0.5); starveT = 0.0; grace = 2.5
-        say("BACK WHERE YOU FELL  ·  RUN")
+        say("notice.back_where_you_fell_run")
     }
     /** The lake in the crater: a random safe level, usually Level 1 or Level 11. */
     private fun completeTrial() {
@@ -400,7 +400,7 @@ class Game {
         val safe = LEVELS.filter { it.safe && !it.unlisted && it.id != LV_WARRIOR }.map { it.id }
         val r = Math.random()
         val dest = if (r < 0.45) 1 else if (r < 0.90) LV_CITY else safe[(Math.random() * safe.size).toInt()]
-        enter(dest, "YOU PASSED THE TRIAL")
+        enter(dest, "notice.you_passed_the_trial")
     }
     private fun spawnTrial() {
         entities.add(Entity(2.5, 29.5, E_WARRIOR))
@@ -409,15 +409,15 @@ class Game {
     }
     private fun updateTrial(dt: Double) {
         val cx = floor(x).toInt(); val cy = floor(y).toInt(); val r = Island.rad(cx, cy)
-        if (r > Island.SEA) { returnFromTrial("YOU TURNED YOUR BACK ON THE TRIAL"); return }
+        if (r > Island.SEA) { returnFromTrial("notice.you_turned_your_back_on_the_trial"); return }
         if (r < Island.LAKE) { completeTrial(); return }
         val c = Island.cell(cx, cy)
-        if ((c and Island.C_CAVE) != 0 && stage < 1) { stage = 1; say("TRIAL 1  ·  THE DARK CAVE  ·  tarantulas, tight walls, no light") }
-        if ((c and Island.C_LEDGE) != 0 && stage < 2) { stage = 2; say("TRIAL 2  ·  THE WATERFALL  ·  climb, and do not look down") }
-        if ((c and Island.C_VOLC) != 0 && stage < 3) { stage = 3; say("TRIAL 3  ·  THE VOLCANIC TUNNEL  ·  keep off the lava") }
-        if (r < Island.CRATER && stage < 4) { stage = 4; say("THE SUMMIT  ·  ENTER THE LAKE TO ACCEPT THE TRIAL") }
-        if ((c and Island.C_DROP) != 0) { setBack(Island.LEDGE_START, "YOU SLIPPED AND FELL  ·  START THE CLIMB AGAIN"); return }
-        if ((c and Island.C_LAVA) != 0) { setBack(Island.TUNNEL_START, "YOU STEPPED IN THE LAVA  ·  BACK TO THE TUNNEL MOUTH"); return }
+        if ((c and Island.C_CAVE) != 0 && stage < 1) { stage = 1; say("notice.trial_1_the_dark_cave_tarantulas_tight") }
+        if ((c and Island.C_LEDGE) != 0 && stage < 2) { stage = 2; say("notice.trial_2_the_waterfall_climb_and_do") }
+        if ((c and Island.C_VOLC) != 0 && stage < 3) { stage = 3; say("notice.trial_3_the_volcanic_tunnel_keep_off") }
+        if (r < Island.CRATER && stage < 4) { stage = 4; say("notice.the_summit_enter_the_lake_to_accept") }
+        if ((c and Island.C_DROP) != 0) { setBack(Island.LEDGE_START, "notice.you_slipped_and_fell_start_the_climb"); return }
+        if ((c and Island.C_LAVA) != 0) { setBack(Island.TUNNEL_START, "notice.you_stepped_in_the_lava_back_to"); return }
         // the ledge is slippery and the camera climbs with you
         val onLedge = (c and Island.C_LEDGE) != 0
         val target = if (onLedge) 0.5 + 6.0 * Island.ledgeProgress(x, y) else 0.5
@@ -426,7 +426,7 @@ class Game {
         if ((c and Island.C_CAVE) == 0) return
         trialT += dt
         if (trialT > 14 && (trialT - 14) % 16 < dt && entities.count { it.type == E_TARANTULA } < 8) { // the Warrior reworks the cave: another spider ahead of you
-            if (!warnReworked) { warnReworked = true; say("THE WARRIOR REWORKS THE CAVE AROUND YOU") }
+            if (!warnReworked) { warnReworked = true; say("notice.the_warrior_reworks_the_cave_around") }
             for (i in 0 until 20) { val p = Island.tunnelPoint(Math.random() * Island.CAVE_LENGTH)
                 if (hypot(p[0] - x, p[1] - y) in 7.0..13.0) { entities.add(Entity(p[0], p[1], E_TARANTULA)); break } }
         }

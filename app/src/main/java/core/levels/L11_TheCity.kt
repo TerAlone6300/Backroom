@@ -4,7 +4,7 @@ import kotlin.math.*
 
 /** Level 11: The City That Never Sleeps. Everything specific to this level lives here: definition, maze, textures, flicker, noclip links. */
 object Level11TheCity : LevelSpec {
-    override val def = LevelDef(11, "LEVEL 11", "THE CITY THAT NEVER SLEEPS", "Endless streets, lit windows. Hostile things keep their distance.", "SMILERS · HOUNDS · FACELINGS", 4, 8, 8, 0.27, 0.15, 0.0012, intArrayOf(240, 238, 256), 0xFFC857,
+    override val def = LevelDef(11, "level.level_11", "level.the_city_that_never_sleeps", "level.endless_streets_lit_windows_hostile", "level.smilers_hounds_facelings", 4, 8, 8, 0.27, 0.15, 0.0012, intArrayOf(240, 238, 256), 0xFFC857,
         calm = 0.45, cast = intArrayOf(4, 1, 4, 2, 1, 4, 1, 2), safe = true, lamp0 = 0.5, danger = 2) // 3 Facelings, 3 Hounds, 2 Smilers (scaled by difficulty)
     override val world: OpenWorld? = City
     override val noclip = intArrayOf(1, 3, 4, 37)

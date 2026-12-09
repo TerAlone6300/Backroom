@@ -4,7 +4,7 @@ import kotlin.math.*
 
 /** Level 4: Abandoned Office. Everything specific to this level lives here: definition, maze, textures, flicker, noclip links. */
 object Level04AbandonedOffice : LevelSpec {
-    override val def = LevelDef(4, "LEVEL 4", "ABANDONED OFFICE", "Dead cubicles, stained ceilings. Someone is still typing.", "SKIN-STEALERS", 3, 2, 4, 0.18, 0.34, 0.018, intArrayOf(256, 252, 240), 0xD8CFA8, danger = 1)
+    override val def = LevelDef(4, "level.level_4", "level.abandoned_office", "level.dead_cubicles_stained_ceilings_someone", "level.skin_stealers", 3, 2, 4, 0.18, 0.34, 0.018, intArrayOf(256, 252, 240), 0xD8CFA8, danger = 1)
     override val noclip = intArrayOf(5, 6, 5, 3)
     override val flicker = doubleArrayOf(0.15, 0.22, 0.30)
 

@@ -4,7 +4,7 @@ import kotlin.math.*
 
 /** Level 37: Sublimity. Everything specific to this level lives here: definition, maze, textures, flicker, noclip links. */
 object Level37Sublimity : LevelSpec {
-    override val def = LevelDef(37, "LEVEL 37", "SUBLIMITY", "Warm tiled halls and still water. Finally, peace.", "NONE", 0, 0, 5, 0.55, 0.12, 0.006, intArrayOf(236, 250, 256), 0x6FD8E8, safe = true, danger = 1)
+    override val def = LevelDef(37, "level.level_37", "level.sublimity", "level.warm_tiled_halls_and_still_water", "menu.none", 0, 0, 5, 0.55, 0.12, 0.006, intArrayOf(236, 250, 256), 0x6FD8E8, safe = true, danger = 1)
     override val noclip = intArrayOf(75, 5, 0, 11)
     override val flicker = doubleArrayOf(0.02, 0.05, 0.05)
 

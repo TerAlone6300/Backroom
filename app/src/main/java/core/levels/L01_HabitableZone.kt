@@ -4,7 +4,7 @@ import kotlin.math.*
 
 /** Level 1: Habitable Zone. Everything specific to this level lives here: definition, maze, textures, flicker, noclip links. */
 object Level01HabitableZone : LevelSpec {
-    override val def = LevelDef(1, "LEVEL 1", "HABITABLE ZONE", "Cold concrete halls. Something is breathing in the dark.", "HOUNDS", 1, 3, 5, 0.17, 0.30, 0.018, intArrayOf(232, 250, 244), 0x9FD4C8, danger = 1)
+    override val def = LevelDef(1, "level.level_1", "level.habitable_zone", "level.cold_concrete_halls_something_is", "level.hounds", 1, 3, 5, 0.17, 0.30, 0.018, intArrayOf(232, 250, 244), 0x9FD4C8, danger = 1)
     override val noclip = intArrayOf(2, 2, 2, 2)
     override val flicker = doubleArrayOf(0.20, 0.28, 0.40)
 

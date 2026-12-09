@@ -26,6 +26,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check the language files
+        run: python3 tools/check_lang.py
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

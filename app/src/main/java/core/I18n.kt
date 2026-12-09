@@ -5,11 +5,13 @@ package com.backrooms.game
 //   lang/en_US.lang       the reference language: every text of the game, as  key=English text
 //   lang/vi_VN.lang ...   one file per language, same keys; an empty or missing line falls back to the English text
 //
-// The game looks a text up by its English wording: T("PLAY") finds the key whose en_US text is "PLAY" and returns the current
-// language's text for that key. Unknown texts (numbers, names, already translated text) come back unchanged.
-// Shared by desktop and Android (pure Kotlin/JVM, no AWT/Android imports).
+// The code asks for a key: T("menu.play") gives the current language's text for that key, the English text when the
+// language has none, and the key itself when it exists nowhere (so a missing key shows up on screen, and once on stderr).
+// Anything that is not a key (numbers, names, text that is already translated) comes back unchanged.
+// Shared by desktop and Android (pure Kotlin/JVM, no AWT/Android imports). tools/check_lang.py checks the files against the code.
 import java.io.InputStream
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 object I18n {
     const val DEFAULT = "en_US"
@@ -25,9 +27,11 @@ object I18n {
     /** Code of the current language, e.g. "en_US" or "vi_VN". */
     @Volatile var lang = DEFAULT
 
-    private class Loaded(val code: String, val enToKey: Map<String, String>, val text: Map<String, String>)
+    private class Loaded(val code: String, val en: Map<String, String>, val text: Map<String, String>)
     @Volatile private var loaded: Loaded? = null
     @Volatile private var langs: List<Language>? = null
+    private val reported = ConcurrentHashMap.newKeySet<String>()
+    private val keyShape = Regex("^[a-z]+(\\.[a-z0-9_]+)+$")
 
     /** The languages for the language menu (never empty). */
     fun languages(): List<Language> {
@@ -57,13 +61,18 @@ object I18n {
             ?: all.firstOrNull { it.code.substringBefore('_').equals(loc.language, true) }?.code ?: DEFAULT
     }
 
-    fun tr(s: String): String {
-        if (lang == DEFAULT) return s // the English text is the text in the code
-        val l = load() ?: return s
-        val key = l.enToKey[s] ?: return s
+    /** The text for [key] in the current language. */
+    fun tr(key: String): String {
+        val l = load() ?: return key
         val t = l.text[key]
-        return if (t.isNullOrBlank()) s else t
+        if (!t.isNullOrBlank()) return t
+        l.en[key]?.let { return it }
+        if (keyShape.matches(key) && reported.add(key)) System.err.println("lang: missing key '$key'")
+        return key
     }
+
+    /** The English text for [key] (the fallback when a translation does not fit). */
+    fun english(key: String): String = load()?.en?.get(key) ?: key
 
     private fun load(): Loaded? {
         val code = lang
@@ -71,9 +80,8 @@ object I18n {
         synchronized(this) {
             loaded?.let { if (it.code == code) return it }
             val en = parse("lang/$DEFAULT.lang") ?: return null // not reachable yet: try again next time
-            val enToKey = HashMap<String, String>()
-            for ((k, v) in en) if (v.isNotEmpty()) enToKey.putIfAbsent(v, k)
-            return Loaded(code, enToKey, parse("lang/$code.lang") ?: emptyMap()).also { loaded = it }
+            val text = if (code == DEFAULT) en else parse("lang/$code.lang") ?: emptyMap()
+            return Loaded(code, en, text).also { loaded = it }
         }
     }
 
@@ -87,7 +95,9 @@ object I18n {
                 if (line.isBlank() || line.trimStart().startsWith("#")) continue
                 val eq = line.indexOf('=')
                 if (eq <= 0) continue
-                out[line.substring(0, eq).trim()] = unescape(line.substring(eq + 1).trim())
+                val key = line.substring(0, eq).trim()
+                if (key in out) System.err.println("lang: duplicate key '$key' in $path (the last one wins)")
+                out[key] = unescape(line.substring(eq + 1).trim())
             }
         }
         return out
@@ -107,7 +117,8 @@ object I18n {
     }
 }
 
-/** Translate a fixed English text. Anything that is not in the table (numbers, names, already translated text) comes back unchanged. */
-fun T(s: String): String = I18n.tr(s)
-/** Translate a text with %d / %s placeholders, then fill it in: Tf("%d / %d  ·  click to play", a, b). Keep the placeholders in the translation. */
-fun Tf(pattern: String, vararg a: Any): String = String.format(I18n.tr(pattern), *a)
+/** Translate a key: T("menu.play"). A text that is not a key (numbers, names, already translated text) comes back unchanged. */
+fun T(key: String): String = I18n.tr(key)
+/** Translate a key whose text has %d / %s placeholders, then fill it in: Tf("menu.online_n_players", 3). Keep the placeholders in the translation. */
+fun Tf(key: String, vararg a: Any): String =
+    try { String.format(I18n.tr(key), *a) } catch (_: java.util.IllegalFormatException) { String.format(I18n.english(key), *a) }

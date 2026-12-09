@@ -20,8 +20,8 @@ object Garden {
      */
     class Exit(val flower: String, val r: Int, val g: Int, val b: Int, val shape: Int, val level: Int)
     val EXITS = listOf(
-        Exit("DANDELIONS", 250, 225, 60, 1, 11), Exit("PANSIES", 134, 86, 196, 1, 37), Exit("HIBISCUS", 238, 72, 112, 0, 75),
-        Exit("MORNING GLORIES", 98, 122, 234, 2, 182), Exit("ROSES", 214, 40, 76, 0, 201))
+        Exit("level.dandelions", 250, 225, 60, 1, 11), Exit("level.pansies", 134, 86, 196, 1, 37), Exit("level.hibiscus", 238, 72, 112, 0, 75),
+        Exit("level.morning_glories", 98, 122, 234, 2, 182), Exit("level.roses", 214, 40, 76, 0, 201))
 
     /** How likely a 128 x 128 stretch of each level has a gate. The vines need sunlight to grow, so Level 6 (total darkness), the open worlds and the Grave have none. */
     private val GATES = mapOf(0 to 0.10, 1 to 0.35, 2 to 0.30, 3 to 0.30, 4 to 0.30, 5 to 0.25, 37 to 0.30, 75 to 0.35, 182 to 0.25, 201 to 0.15)

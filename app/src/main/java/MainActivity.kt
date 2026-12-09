@@ -109,10 +109,10 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
     }
 
     private fun askIp() {
-        val et = EditText(act).apply { hint = "192.168.1.5   or   host:port"; setSingleLine() }
-        AlertDialog.Builder(act).setTitle(T("Join server")).setView(et)
-            .setPositiveButton(T("Join")) { _, _ -> openPicker(0, et.text.toString().trim(), Scr.MAIN) }
-            .setNegativeButton(T("Cancel"), null).show()
+        val et = EditText(act).apply { hint = T("menu.server_address_hint"); setSingleLine() }
+        AlertDialog.Builder(act).setTitle(T("menu.join_server")).setView(et)
+            .setPositiveButton(T("menu.join_dialog")) { _, _ -> openPicker(0, et.text.toString().trim(), Scr.MAIN) }
+            .setNegativeButton(T("menu.cancel"), null).show()
     }
 
     // starting a game asks for its difficulty first: the difficulty belongs to the game (and its save), not to the profile
@@ -131,9 +131,9 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
     }
 
     private fun confirmDelete(s: SaveData) {
-        AlertDialog.Builder(act).setTitle(T("Delete this save?")).setMessage("${T(levelDef(s.level).name)}\n${s.info()}")
-            .setPositiveButton(T("Delete")) { _, _ -> Store.delete(s.id); saves = Store.list() }
-            .setNegativeButton(T("Cancel"), null).show()
+        AlertDialog.Builder(act).setTitle(T("menu.delete_this_save")).setMessage("${T(levelDef(s.level).name)}\n${s.info()}")
+            .setPositiveButton(T("menu.delete")) { _, _ -> Store.delete(s.id); saves = Store.list() }
+            .setNegativeButton(T("menu.cancel"), null).show()
     }
 
     /** Back key: pause / resume / go up one menu level. Returns false when the app should close. */
@@ -279,14 +279,14 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
     private fun drawMain(c: Canvas) {
         val w = c.width.toFloat(); val h = c.height.toFloat(); val a = acc(levelDef(0))
         dim(c, 210, 170)
-        heading(c, "THE BACKROOMS", a, h * 0.19f)
-        small(c, "POCKET EDITION  ·  MULTIPLAYER", w / 2, h * 0.26f, 11f, Color.rgb(220, 212, 185), spacing = 0.3f, bold = true)
+        heading(c, "menu.the_backrooms", a, h * 0.19f)
+        small(c, "menu.pocket_edition_multiplayer", w / 2, h * 0.26f, 11f, Color.rgb(220, 212, 185), spacing = 0.3f, bold = true)
         val bw = min(w * 0.34f, 300 * dp); val bh = 42 * dp; val gap = 10 * dp; var y = h * 0.33f
-        btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "PLAY", true, a) { openSaves() }; y += bh + gap
-        btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "MULTIPLAYER", false, a) { levelsOpen = false; askIp() }; y += bh + gap
-        btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "OPTIONS", false, a) { openOptions(Scr.MAIN) }
-        small(c, "Level 0 is endless and empty. Some walls aren't solid — push into one to noclip out.", w / 2, h * 0.86f, 11f, Color.rgb(210, 200, 170))
-        small(c, "Left: move  ·  Right: look around  ·  RUN button: walk / run  ·  Back: pause", w / 2, h - 14 * dp, 10f, Color.rgb(200, 195, 160))
+        btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "menu.play", true, a) { openSaves() }; y += bh + gap
+        btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "menu.multiplayer", false, a) { levelsOpen = false; askIp() }; y += bh + gap
+        btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "menu.options", false, a) { openOptions(Scr.MAIN) }
+        small(c, "menu.level_0_is_endless_and_empty_some", w / 2, h * 0.86f, 11f, Color.rgb(210, 200, 170))
+        small(c, "menu.left_move_right_look_around_run_button", w / 2, h - 14 * dp, 10f, Color.rgb(200, 195, 160))
         drawLevels(c)
     }
 
@@ -302,8 +302,8 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
             pFill.color = Color.argb(120, 244, 228, 130); c.drawRect(left + pw - 2 * dp, 0f, left + pw, h, pFill)
             hit(body) {}
             val ul = LEVELS.filter { Progress.has(it.id) }
-            small(c, "UNLOCKED LEVELS", left + 14 * dp, 26 * dp, 10f, a, Paint.Align.LEFT, 0.25f, true)
-            small(c, "${ul.size} / ${LEVELS.size}  ·  ${T("tap to play")}", left + 14 * dp, 41 * dp, 8.5f, Color.rgb(160, 155, 130), Paint.Align.LEFT)
+            small(c, "menu.unlocked_levels", left + 14 * dp, 26 * dp, 10f, a, Paint.Align.LEFT, 0.25f, true)
+            small(c, "${ul.size} / ${LEVELS.size}  ·  ${T("menu.tap_to_play")}", left + 14 * dp, 41 * dp, 8.5f, Color.rgb(160, 155, 130), Paint.Align.LEFT)
             val lt = 52 * dp; val list = RectF(left, lt, left + pw - 2 * dp, h - 6 * dp)
             val rh = 52 * dp; val gp = 6 * dp
             scrollY = scrollY.coerceIn(0f, max(0f, ul.size * (rh + gp) - list.height()))
@@ -313,7 +313,7 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
                 val top = lt + k * (rh + gp) - scrollY
                 val rc = RectF(left + 10 * dp, top, left + pw - 14 * dp, top + rh)
                 if (rc.bottom < list.top || rc.top > list.bottom) return@forEachIndexed
-                card(c, rc, d, if (d.entities == "NONE") "SAFE" else d.entities, if (d.entities == "NONE") Color.rgb(150, 200, 150) else Color.rgb(235, 110, 90))
+                card(c, rc, d, if (d.entities == "menu.none") "menu.safe" else d.entities, if (d.entities == "menu.none") Color.rgb(150, 200, 150) else Color.rgb(235, 110, 90))
                 pFill.style = Paint.Style.FILL; pFill.color = acc(d) // play triangle
                 val tx = rc.right - 20 * dp; val ty = rc.centerY()
                 c.drawPath(Path().apply { moveTo(tx, ty - 8 * dp); lineTo(tx + 12 * dp, ty); lineTo(tx, ty + 8 * dp); close() }, pFill)
@@ -334,7 +334,7 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
     private fun drawSaves(c: Canvas) {
         val w = c.width.toFloat(); val h = c.height.toFloat(); val a = acc(levelDef(0))
         dim(c, 225, 200)
-        heading(c, "SELECT SAVE", a, h * 0.15f)
+        heading(c, "menu.select_save", a, h * 0.15f)
         val lw = min(w * 0.7f, 520 * dp); val lx = (w - lw) / 2; val top = h * 0.22f
         val list = RectF(lx, top, lx + lw, h - 62 * dp)
         val rhNew = 46 * dp; val rh = 56 * dp; val gp = 8 * dp
@@ -342,9 +342,9 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
         nextScroll = list
         c.save(); c.clipRect(list)
         var y = top - scrollY
-        val nr = RectF(lx, y, lx + lw, y + rhNew); button(c, nr, "NEW GAME", true, a); hitClip(nr, list) { openPicker(0, "", Scr.SAVES) }
+        val nr = RectF(lx, y, lx + lw, y + rhNew); button(c, nr, "menu.new_game", true, a); hitClip(nr, list) { openPicker(0, "", Scr.SAVES) }
         y += rhNew + gp
-        if (saves.isEmpty()) small(c, "No saves yet  ·  use  Save & Quit  in the pause menu", w / 2, y + 16 * dp, 10.5f, Color.rgb(170, 165, 140))
+        if (saves.isEmpty()) small(c, "menu.no_saves_yet_android", w / 2, y + 16 * dp, 10.5f, Color.rgb(170, 165, 140))
         for (s in saves) {
             val d = levelDef(s.level); val rc = RectF(lx, y, lx + lw, y + rh)
             if (rc.bottom >= list.top && rc.top <= list.bottom) {
@@ -361,7 +361,7 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
             y += rh + gp
         }
         c.restore()
-        btn(c, RectF(w / 2 - 70 * dp, h - 52 * dp, w / 2 + 70 * dp, h - 12 * dp), "BACK", false, a) { scr = Scr.MAIN }
+        btn(c, RectF(w / 2 - 70 * dp, h - 52 * dp, w / 2 + 70 * dp, h - 12 * dp), "menu.back", false, a) { scr = Scr.MAIN }
     }
 
     /** Labelled slider; returns its touch rectangle. ticks = (position 0..1, label, highlighted). */
@@ -385,8 +385,8 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
     private fun drawPicker(c: Canvas) {
         val w = c.width.toFloat(); val h = c.height.toFloat(); val a = acc(levelDef(0))
         dim(c, 225, 200)
-        heading(c, "DIFFICULTY", a, h * 0.15f)
-        small(c, "Chosen for this game and kept in its save.", w / 2, h * 0.215f, 10f, Color.rgb(200, 195, 160))
+        heading(c, "menu.difficulty", a, h * 0.15f)
+        small(c, "menu.difficulty_chosen_android", w / 2, h * 0.215f, 10f, Color.rgb(200, 195, 160))
         val cols = intArrayOf(Color.rgb(150, 200, 150), a, Color.rgb(240, 160, 80), Color.rgb(235, 70, 55), Color.rgb(110, 210, 200), Color.rgb(200, 30, 30))
         val cw = w * 0.38f; val ch = 54 * dp; val gx = w * 0.04f; val x0 = w / 2 - cw - gx / 2
         for (i in DIFFS.indices) {
@@ -397,7 +397,7 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
             small(c, DIFFS[i].blurb, rc.left + 14 * dp, rc.top + 42 * dp, 9f, Color.rgb(215, 208, 180), Paint.Align.LEFT)
             hit(rc) { Settings.putDiff(i); startGame(pendAddr, pendLv) }
         }
-        btn(c, RectF(w / 2 - 70 * dp, h - 52 * dp, w / 2 + 70 * dp, h - 12 * dp), "BACK", false, a) { scr = pickBack }
+        btn(c, RectF(w / 2 - 70 * dp, h - 52 * dp, w / 2 + 70 * dp, h - 12 * dp), "menu.back", false, a) { scr = pickBack }
     }
 
     private fun drawOptions(c: Canvas) {
@@ -405,26 +405,26 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
         if (optPage == 2) return drawLanguage(c)
         val w = c.width.toFloat(); val h = c.height.toFloat(); val a = acc(levelDef(0))
         dim(c, 220, 200)
-        heading(c, "OPTIONS", a, h * 0.15f)
+        heading(c, "menu.options", a, h * 0.15f)
         val tl = w * 0.10f; val tr = w * 0.55f
-        nextFov = drawSlider(c, "FIELD OF VIEW", Settings.name(), tl, tr, h * 0.30f, h * 0.38f, Settings.frac().toFloat(),
+        nextFov = drawSlider(c, "menu.field_of_view", Settings.name(), tl, tr, h * 0.30f, h * 0.38f, Settings.frac().toFloat(),
             Settings.PRESETS.map { (f, nm) -> Triple(Settings.frac(f).toFloat(), "${T(nm)} ($f)", Settings.fov == f) })
-        nextFog = drawSlider(c, "FOG", Settings.fogName(), tl, tr, h * 0.56f, h * 0.64f, Settings.fog / 100f,
+        nextFog = drawSlider(c, "menu.fog", Settings.fogName(), tl, tr, h * 0.56f, h * 0.64f, Settings.fog / 100f,
             Settings.FOG_PRESETS.map { (f, nm) -> Triple(f / 100f, nm, Settings.fog == f) })
         if (playing) { // the difficulty belongs to the game being played (chosen when it was started)
         // difficulty
         val dl = w * 0.64f; val dr = w * 0.92f; val bh = 22 * dp; val gp = 4 * dp; var y = h * 0.34f
-        small(c, "DIFFICULTY  ·  THIS GAME", dl, h * 0.30f, 10.5f, Color.rgb(220, 212, 185), Paint.Align.LEFT, 0.25f, true)
+        small(c, "menu.difficulty_this_game", dl, h * 0.30f, 10.5f, Color.rgb(220, 212, 185), Paint.Align.LEFT, 0.25f, true)
         val cols = intArrayOf(Color.rgb(150, 200, 150), a, Color.rgb(240, 160, 80), Color.rgb(235, 70, 55), Color.rgb(110, 210, 200), Color.rgb(200, 30, 30))
         for (i in DIFFS.indices) {
             val rc = RectF(dl, y, dr, y + bh); val lock = playing && (g.hardcoreRun || DIFFS[i].hardcore) // a run in progress keeps its difficulty; Hardcore cannot be switched on mid-run
             if (lock) button(c, rc, T(DIFFS[i].name).uppercase(), Settings.diff == i, Color.rgb(100, 100, 100)) else btn(c, rc, T(DIFFS[i].name).uppercase(), Settings.diff == i, cols[i]) { Settings.putDiff(i); Store.saveProfile() }
             y += bh + gp
         }
-        small(c, if (playing && g.hardcoreRun) "Hardcore run: difficulty is locked." else DIFFS[Settings.diff].blurb, dl, y + 8 * dp, 9.5f, Color.rgb(200, 195, 160), Paint.Align.LEFT)
+        small(c, if (playing && g.hardcoreRun) "menu.hardcore_run_difficulty_is_locked" else DIFFS[Settings.diff].blurb, dl, y + 8 * dp, 9.5f, Color.rgb(200, 195, 160), Paint.Align.LEFT)
         }
-        btn(c, RectF(w / 2 - 160 * dp, h - 52 * dp, w / 2 - 55 * dp, h - 12 * dp), "BACK", false, a) { closeOptions() }
-        btn(c, RectF(w / 2 - 45 * dp, h - 52 * dp, w / 2 + 55 * dp, h - 12 * dp), "GRAPHICS", false, a) { optPage = 1 }
+        btn(c, RectF(w / 2 - 160 * dp, h - 52 * dp, w / 2 - 55 * dp, h - 12 * dp), "menu.back", false, a) { closeOptions() }
+        btn(c, RectF(w / 2 - 45 * dp, h - 52 * dp, w / 2 + 55 * dp, h - 12 * dp), "menu.graphics", false, a) { optPage = 1 }
         btn(c, RectF(w / 2 + 65 * dp, h - 52 * dp, w / 2 + 175 * dp, h - 12 * dp), I18n.langName().uppercase(), false, a) { optPage = 2 }
     }
 
@@ -432,7 +432,7 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
     private fun drawLanguage(c: Canvas) {
         val w = c.width.toFloat(); val h = c.height.toFloat(); val a = acc(levelDef(0))
         dim(c, 220, 200)
-        heading(c, "LANGUAGE", a, h * 0.15f)
+        heading(c, "menu.language", a, h * 0.15f)
         val langs = I18n.languages()
         val cols = if (langs.size > 6) 2 else 1
         val per = (langs.size + cols - 1) / cols
@@ -444,17 +444,17 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
             val left = x0 + col * (bw + gap); val top = y0 + row * (bh + gap)
             btn(c, RectF(left, top, left + bw, top + bh), l.name.uppercase(), I18n.lang == l.code, a) { I18n.lang = l.code; Store.saveProfile() }
         }
-        btn(c, RectF(w / 2 - 70 * dp, h - 48 * dp, w / 2 + 70 * dp, h - 12 * dp), "BACK", false, a) { optPage = 0 }
+        btn(c, RectF(w / 2 - 70 * dp, h - 48 * dp, w / 2 + 70 * dp, h - 12 * dp), "menu.back", false, a) { optPage = 0 }
     }
 
     /** Renderer, frame size, FPS limit and VSync. */
     private fun drawGraphics(c: Canvas) {
         val w = c.width.toFloat(); val h = c.height.toFloat(); val a = acc(levelDef(0))
         dim(c, 220, 200)
-        heading(c, "GRAPHICS", a, h * 0.10f)
+        heading(c, "menu.graphics", a, h * 0.10f)
         val tl = w * 0.08f; val tr = w * 0.92f; val label = Color.rgb(220, 212, 185); val note = Color.rgb(200, 195, 160)
         // Renderer
-        small(c, "RENDERER", tl, h * 0.20f, 10.5f, label, Paint.Align.LEFT, 0.25f, true)
+        small(c, "menu.renderer", tl, h * 0.20f, 10.5f, label, Paint.Align.LEFT, 0.25f, true)
         val rw = (tr - tl - 2 * 6 * dp) / 3f; val ry = h * 0.225f; var rx = tl
         for (i in RENDERER_NAMES.indices) {
             btn(c, RectF(rx, ry, rx + rw, ry + 24 * dp), RENDERER_NAMES[i].uppercase(), Settings.renderer == i, a) { setRenderer(i) }
@@ -462,14 +462,14 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
         }
         small(c, gpu.statusLine(Settings.renderer), tl, ry + 36 * dp, 9f, note, Paint.Align.LEFT)
         // Frame size
-        small(c, "${T("FRAME SIZE")}  ·  ${Settings.frameH}p", tl, h * 0.34f, 10.5f, label, Paint.Align.LEFT, 0.25f, true)
+        small(c, "${T("menu.frame_size")}  ·  ${Settings.frameH}p", tl, h * 0.34f, 10.5f, label, Paint.Align.LEFT, 0.25f, true)
         val n = Settings.FRAME_HEIGHTS.size; val fw = (tr - tl - (n - 1) * 5 * dp) / n; val fy = h * 0.365f; var fx = tl
         for (f in Settings.FRAME_HEIGHTS) {
             btn(c, RectF(fx, fy, fx + fw, fy + 22 * dp), "${f}p", Settings.frameH == f, a) { Settings.putFrame(f); Store.saveProfile() }
             fx += fw + 5 * dp
         }
         // Quality (Sodium-style cost knobs)
-        small(c, "${T("QUALITY")}  ·  ${T(Settings.QUALITY_NAMES[Settings.quality]).uppercase()}", tl, h * 0.46f, 10.5f, label, Paint.Align.LEFT, 0.25f, true)
+        small(c, "${T("options.quality")}  ·  ${T(Settings.QUALITY_NAMES[Settings.quality]).uppercase()}", tl, h * 0.46f, 10.5f, label, Paint.Align.LEFT, 0.25f, true)
         val qn = Settings.QUALITY_NAMES.size; val qw = (tr - tl - (qn - 1) * 6 * dp) / qn; val qy = h * 0.485f; var qx = tl
         for (qi in 0 until qn) {
             btn(c, RectF(qx, qy, qx + qw, qy + 22 * dp), T(Settings.QUALITY_NAMES[qi]).uppercase(), Settings.quality == qi, a) {
@@ -477,18 +477,18 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
             }
             qx += qw + 6 * dp
         }
-        small(c, "Low = fewer rays/sprites, no grain. High = full fidelity.", tl, qy + 32 * dp, 9f, note, Paint.Align.LEFT)
+        small(c, "options.low_fewer_rays_sprites_no_grain_high", tl, qy + 32 * dp, 9f, note, Paint.Align.LEFT)
         // VSync (left half) and lamp light on the GPU's voxel meshes (right half)
         val half = (tr - tl - 14 * dp) / 2f; val rl = tl + half + 14 * dp
-        small(c, "VSYNC", tl, h * 0.58f, 10.5f, label, Paint.Align.LEFT, 0.25f, true)
+        small(c, "options.vsync", tl, h * 0.58f, 10.5f, label, Paint.Align.LEFT, 0.25f, true)
         val vy = h * 0.605f; val vw = (half - 6 * dp) / 2f
-        btn(c, RectF(tl, vy, tl + vw, vy + 22 * dp), "ON", Settings.vsync, a) {
+        btn(c, RectF(tl, vy, tl + vw, vy + 22 * dp), "options.on", Settings.vsync, a) {
             Settings.putVsync(true); Store.saveProfile()
         }
-        btn(c, RectF(tl + vw + 6 * dp, vy, tl + half, vy + 22 * dp), "OFF", !Settings.vsync, a) {
+        btn(c, RectF(tl + vw + 6 * dp, vy, tl + half, vy + 22 * dp), "options.off", !Settings.vsync, a) {
             Settings.putVsync(false); Store.saveProfile()
         }
-        small(c, "${T("LAMP LIGHT")}  ·  ${T(Settings.LAMP_NAMES[Settings.gpuLamps]).uppercase()}", rl, h * 0.58f, 10.5f, label, Paint.Align.LEFT, 0.25f, true)
+        small(c, "${T("options.lamp_light")}  ·  ${T(Settings.LAMP_NAMES[Settings.gpuLamps]).uppercase()}", rl, h * 0.58f, 10.5f, label, Paint.Align.LEFT, 0.25f, true)
         val ln = Settings.LAMP_NAMES.size; val lw = (tr - rl - (ln - 1) * 4 * dp) / ln; var lx = rl
         for (li in 0 until ln) {
             btn(c, RectF(lx, vy, lx + lw, vy + 22 * dp), T(Settings.LAMP_NAMES[li]).uppercase(), Settings.gpuLamps == li, a) {
@@ -496,30 +496,30 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
             }
             lx += lw + 4 * dp
         }
-        small(c, "Lamp light (the City) on the GPU. Even = neighbouring lamps blend smoothly. Off = raycaster.", tl, vy + 32 * dp, 9f, note, Paint.Align.LEFT)
+        small(c, "options.lamp_light_the_city_on_the_gpu", tl, vy + 32 * dp, 9f, note, Paint.Align.LEFT)
         // FPS limit
-        small(c, "${T("FPS LIMIT")}  ·  ${Settings.fpsLimitName()}", tl, h * 0.70f, 10.5f, label, Paint.Align.LEFT, 0.25f, true)
+        small(c, "${T("options.fps_limit")}  ·  ${Settings.fpsLimitName()}", tl, h * 0.70f, 10.5f, label, Paint.Align.LEFT, 0.25f, true)
         val caps = listOf(30, 60, 90, 120, 144, 240, 0)  // 0 = Ultimate
         val cn = caps.size; val cw = (tr - tl - (cn - 1) * 4 * dp) / cn; val cy = h * 0.725f; var cx = tl
         for (cap in caps) {
-            val lab = if (cap == 0) "ULT" else "$cap"
+            val lab = if (cap == 0) "options.ult" else "$cap"
             btn(c, RectF(cx, cy, cx + cw, cy + 22 * dp), lab, Settings.fpsLimit == cap, a) {
                 Settings.putFpsLimit(cap); Store.saveProfile()
             }
             cx += cw + 4 * dp
         }
-        btn(c, RectF(w / 2 - 70 * dp, h - 48 * dp, w / 2 + 70 * dp, h - 12 * dp), "BACK", false, a) { optPage = 0 }
+        btn(c, RectF(w / 2 - 70 * dp, h - 48 * dp, w / 2 + 70 * dp, h - 12 * dp), "menu.back", false, a) { optPage = 0 }
     }
 
     private fun drawPause(c: Canvas) {
         val w = c.width.toFloat(); val h = c.height.toFloat(); val d = levelDef(g.level); val a = acc(d)
         dim(c, 190, 190)
-        heading(c, "PAUSED", a, h * 0.21f)
+        heading(c, "menu.paused", a, h * 0.21f)
         small(c, "${T(d.label)}  ·  ${T(d.name)}", w / 2, h * 0.28f, 11f, Color.rgb(220, 212, 185), spacing = 0.2f, bold = true)
         val bw = min(w * 0.34f, 300 * dp); val bh = 42 * dp; val gap = 10 * dp; var y = h * 0.35f
-        btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "RESUME", true, a) { scr = Scr.GAME }; y += bh + gap
-        btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "OPTIONS", false, a) { openOptions(Scr.PAUSE) }; y += bh + gap
-        btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "SAVE & QUIT", false, Color.rgb(235, 110, 90)) { saveAndQuit() }
+        btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "menu.resume", true, a) { scr = Scr.GAME }; y += bh + gap
+        btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "menu.options", false, a) { openOptions(Scr.PAUSE) }; y += bh + gap
+        btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "menu.save_quit", false, Color.rgb(235, 110, 90)) { saveAndQuit() }
     }
 
     /** In-game buttons: small options icon (top-centre) and the walk / run toggle (bottom-right). */
@@ -533,8 +533,8 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
         pFill.color = if (runOn) Color.argb(200, Color.red(a), Color.green(a), Color.blue(a)) else Color.argb(110, 0, 0, 0)
         c.drawCircle(cx, cy, 28 * dp, pFill)
         pFill.style = Paint.Style.STROKE; pFill.strokeWidth = 2 * dp; pFill.color = Color.argb(180, 255, 255, 255); c.drawCircle(cx, cy, 28 * dp, pFill)
-        small(c, if (runOn) "RUN" else "WALK", cx, cy + 4 * dp, 11f, if (runOn) Color.rgb(30, 24, 6) else Color.WHITE, spacing = 0.1f, bold = true)
-        if (!Settings.explore) for ((bx, label, cnt) in listOf(Triple(w - 112 * dp, "EAT", g.rations), Triple(w - 168 * dp, "DRINK", g.water))) { // supplies
+        small(c, if (runOn) "menu.run" else "menu.walk", cx, cy + 4 * dp, 11f, if (runOn) Color.rgb(30, 24, 6) else Color.WHITE, spacing = 0.1f, bold = true)
+        if (!Settings.explore) for ((bx, label, cnt) in listOf(Triple(w - 112 * dp, "menu.eat", g.rations), Triple(w - 168 * dp, "menu.drink", g.water))) { // supplies
             val by = h - 40 * dp; val has = cnt > 0
             pFill.style = Paint.Style.FILL; pFill.color = if (has) Color.argb(150, 40, 30, 10) else Color.argb(70, 0, 0, 0); c.drawCircle(bx, by, 22 * dp, pFill)
             pFill.style = Paint.Style.STROKE; pFill.strokeWidth = 2 * dp; pFill.color = if (has) Color.argb(230, 240, 170, 70) else Color.argb(90, 255, 255, 255); c.drawCircle(bx, by, 22 * dp, pFill)
@@ -553,8 +553,8 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
         pText.textSize = 12 * dp; pText.color = a; c.drawT("${T(d.label)} · ${T(d.name)}", 26 * dp, 32 * dp, pText)
         val n = net
         val status = when {
-            n == null -> "OFFLINE · SOLO"; n.state == 0 -> "CONNECTING…"
-            n.state == 1 -> Tf("ONLINE · %d PLAYERS", n.others.size + 1) + (if (g.isolated()) " · " + T("ISOLATED") else ""); else -> "CONNECTION LOST"
+            n == null -> "menu.offline_solo"; n.state == 0 -> "menu.connecting"
+            n.state == 1 -> Tf("menu.online_n_players", n.others.size + 1) + (if (g.isolated()) " · " + T("menu.isolated") else ""); else -> "menu.connection_lost"
         }
         pText.textSize = 10.5f * dp; pText.color = Color.rgb(225, 215, 180); c.drawT(status, 26 * dp, 50 * dp, pText)
         pText.textSize = 9.5f * dp; pText.color = Color.rgb(160, 155, 130); c.drawT("${fps.toInt()} FPS" + Settings.modeTag(), 26 * dp, 66 * dp, pText)
@@ -562,7 +562,7 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
         if (!Settings.explore) { // food bar (blinks red when low); Explore has no hunger
         val low = g.hunger < 0.2
         pFill.style = Paint.Style.FILL; pFill.color = Color.argb(120, 0, 0, 0); c.drawRoundRect(RectF(12 * dp, 82 * dp, 230 * dp, 98 * dp), 6 * dp, 6 * dp, pFill)
-        small(c, "FOOD", 20 * dp, 93.5f * dp, 8.5f, Color.rgb(225, 215, 180), Paint.Align.LEFT, 0.2f, true)
+        small(c, "menu.food", 20 * dp, 93.5f * dp, 8.5f, Color.rgb(225, 215, 180), Paint.Align.LEFT, 0.2f, true)
         pFill.color = Color.argb(110, 255, 255, 255); c.drawRect(58 * dp, 87 * dp, 222 * dp, 93 * dp, pFill)
         pFill.color = if (low && (System.currentTimeMillis() / 300) % 2 == 0L) Color.rgb(235, 70, 55) else if (low) Color.rgb(210, 90, 60) else Color.rgb(240, 170, 70)
         c.drawRect(58 * dp, 87 * dp, 58 * dp + 164 * dp * g.hunger.toFloat(), 93 * dp, pFill)
@@ -592,20 +592,20 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
         if (g.manilaT in 0.01..4.5) {
             val al = min(1.0, min(g.manilaT / 0.6, (4.5 - g.manilaT) / 1.0)).coerceIn(0.0, 1.0)
             pTitle.color = Color.argb((al * 255).toInt(), 232, 206, 150); pTitle.textSize = h / 14f; pTitle.setShadowLayer(8f, 2f, 2f, Color.argb((al * 180).toInt(), 0, 0, 0))
-            c.drawT("THE MANILA ROOM", w / 2, h * 0.26f, pTitle)
+            c.drawT("menu.the_manila_room", w / 2, h * 0.26f, pTitle)
             pText.textAlign = Paint.Align.CENTER; pText.letterSpacing = 0.1f; pText.textSize = 12 * dp; pText.color = Color.argb((al * 255).toInt(), 235, 225, 200)
-            c.drawT("ISOLATION LIFTED · you are not alone here", w / 2, h * 0.33f, pText)
+            c.drawT("menu.isolation_lifted_android", w / 2, h * 0.33f, pText)
         }
         if (g.manilaNear > 0.05) {
             pText.textAlign = Paint.Align.CENTER; pText.letterSpacing = 0.05f; pText.textSize = 12 * dp; pText.color = Color.argb((g.manilaNear * 220).toInt(), 232, 206, 150)
-            c.drawT("…the air smells of old paper", w / 2, h - 50 * dp, pText)
+            c.drawT("menu.the_air_smells_of_old_paper", w / 2, h - 50 * dp, pText)
         }
         if (g.noclip > 0.03) {
             val bw0 = w / 6; pFill.style = Paint.Style.FILL
             pFill.color = Color.argb(140, 0, 0, 0); c.drawRect(w / 2 - bw0 / 2, h / 2 + 14 * dp, w / 2 + bw0 / 2, h / 2 + 19 * dp, pFill)
             pFill.color = Color.argb(230, 120, 230, 255); c.drawRect(w / 2 - bw0 / 2, h / 2 + 14 * dp, w / 2 - bw0 / 2 + bw0 * g.noclip.toFloat(), h / 2 + 19 * dp, pFill)
             pText.textAlign = Paint.Align.CENTER; pText.letterSpacing = 0.3f; pText.textSize = 14 * dp; pText.color = Color.rgb(150, 235, 255)
-            c.drawT(if ((System.currentTimeMillis() / 90) % 3 == 0L) "N0CL1PP1NG…" else "NOCLIPPING…", w / 2, h / 2 + 42 * dp, pText)
+            c.drawT(if ((System.currentTimeMillis() / 90) % 3 == 0L) "menu.n0cl1pp1ng" else "menu.noclipping", w / 2, h / 2 + 42 * dp, pText)
         }
         if (g.dead) {
             pFill.style = Paint.Style.FILL; pFill.color = Color.argb(min(170, (g.deadT * 130).toInt()), 120, 0, 0)
@@ -614,13 +614,13 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
                 pTitle.color = Color.rgb(235, 70, 55); pTitle.textSize = h / 8f; pTitle.setShadowLayer(8f, 2f, 2f, Color.BLACK)
                 c.drawT(g.deathMsg, w / 2, h * 0.50f, pTitle)
                 pText.textAlign = Paint.Align.CENTER; pText.letterSpacing = 0.1f; pText.textSize = 13 * dp; pText.color = Color.rgb(230, 200, 190)
-                c.drawT("respawning…", w / 2, h * 0.60f, pText)
+                c.drawT("menu.respawning", w / 2, h * 0.60f, pText)
             }
         }
         if (playT < 9 && g.levelT > 4.5) {
             val al = (((9 - playT) / 2).coerceIn(0.0, 1.0) * 255).toInt()
             pText.textAlign = Paint.Align.CENTER; pText.letterSpacing = 0.05f; pText.textSize = 12 * dp; pText.color = Color.argb(al, 235, 225, 180)
-            c.drawT("Shimmering walls aren't solid  ·  push into one to noclip", w / 2, h - 26 * dp, pText)
+            c.drawT("menu.shimmering_walls_aren_t_solid_push", w / 2, h - 26 * dp, pText)
         }
         drawControls(c)
     }

@@ -3,7 +3,7 @@ package com.backrooms.game
 
 /** Level 182: City of Dusk. Everything specific to this level lives here: definition, maze, textures, flicker, noclip links. */
 object Level182CityOfDusk : LevelSpec {
-    override val def = LevelDef(182, "LEVEL 182", "CITY OF DUSK", "A sunset that never sets over empty concrete rooms.", "NONE", 0, 0, 4, 0.22, 0.18, 0.014, intArrayOf(256, 200, 150), 0xFF9A5A, safe = true, danger = 1)
+    override val def = LevelDef(182, "level.level_182", "level.city_of_dusk", "level.a_sunset_that_never_sets_over_empty", "menu.none", 0, 0, 4, 0.22, 0.18, 0.014, intArrayOf(256, 200, 150), 0xFF9A5A, safe = true, danger = 1)
     override val noclip = intArrayOf(2, 5, 75, 201)
     override val flicker = doubleArrayOf(0.0, 0.05, 0.08)
     private val SPEC = TexSpec(intArrayOf(130, 126, 120), intArrayOf(88, 84, 80), intArrayOf(100, 96, 92), intArrayOf(255, 160, 90), 3, 0)

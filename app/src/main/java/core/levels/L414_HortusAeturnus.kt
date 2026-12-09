@@ -7,7 +7,7 @@ import kotlin.math.*
  *  An endless garden under an eternal spring sky: forests, valleys of hydrangeas and bougainvillea, small towns, glasshouses, a castle on the far crag.
  *  Its people, the Ivlania, look like plants walking as people. They are intelligent, friendly, and live in communities. */
 object Level414HortusAeturnus : LevelSpec {
-    override val def = LevelDef(LV_HORTUS, "LEVEL 414", "HORTUS AETURNUS", "A garden that does not end. It is always spring here, and its people are kind.", "IVLANIA", E_IVLANIA, 9, 8, 1.1, 0.0, 0.0002,
+    override val def = LevelDef(LV_HORTUS, "level.level_414", "level.hortus_aeturnus", "level.a_garden_that_does_not_end_it", "level.ivlania", E_IVLANIA, 9, 8, 1.1, 0.0, 0.0002,
         intArrayOf(255, 252, 238), 0xF2A6C4, safe = true, danger = 0)
     override val noclip = intArrayOf()                      // no unstable walls: you leave by wishing to
     override val flicker = doubleArrayOf(0.0, 0.0, 1.0)     // no lamps: the sun

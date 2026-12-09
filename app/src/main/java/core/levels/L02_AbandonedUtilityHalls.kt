@@ -4,7 +4,7 @@ import kotlin.math.*
 
 /** Level 2: Abandoned Utility Halls (once an industrial hub, then two years of blackout). Everything specific to this level lives here: definition, maze, textures, flicker, noclip links. */
 object Level02AbandonedUtilityHalls : LevelSpec {
-    override val def = LevelDef(2, "LEVEL 2", "ABANDONED UTILITY HALLS", "Endless maintenance tunnels, long since left to rot.", "SMILERS, CLUMPS, FACELINGS, MORE", 2, 11, 4, 0.07, 0.45, 0.030,
+    override val def = LevelDef(2, "level.level_2", "level.abandoned_utility_halls", "level.endless_maintenance_tunnels_long_since", "level.smilers_clumps_facelings_more", 2, 11, 4, 0.07, 0.45, 0.030,
         intArrayOf(240, 248, 245), 0xA8C8C0, cast = intArrayOf(4, 4, 4, 6, 2, 5, 6, 5, 6, 2, 5), danger = 3) // a Faceling group, Clumps, Smilers, Deathmoths (Jerry lives in his own room)
     override val noclip = intArrayOf(3, 4, 3, 1)
     override val flicker = doubleArrayOf(0.15, 0.25, 0.32)

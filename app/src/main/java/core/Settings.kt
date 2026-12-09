@@ -26,7 +26,7 @@ object Settings {
     /** Sticky points on the FPS slider (plus the continuous range). */
     val FPS_PRESETS = listOf(30, 60, 90, 120, 144, 240, 290)
     fun putFpsLimit(v: Int) { fpsLimit = if (v <= 0) 0 else v.coerceIn(FPS_MIN, FPS_MAX) }
-    fun fpsLimitName(v: Int = fpsLimit) = if (v <= 0) T("Ultimate") else "$v"
+    fun fpsLimitName(v: Int = fpsLimit) = if (v <= 0) T("options.ultimate") else "$v"
     /** Slider 0..1: left = 20, near right = 290, far right = Ultimate. */
     fun fpsLimitFrac(v: Int = fpsLimit): Double =
         if (v <= 0) 1.0 else ((v - FPS_MIN).toDouble() / (FPS_MAX - FPS_MIN)).coerceIn(0.0, 0.97)
@@ -46,13 +46,13 @@ object Settings {
      * 1 = Medium (balanced), 2 = High (full fidelity, default).
      */
     const val Q_LOW = 0; const val Q_MED = 1; const val Q_HIGH = 2
-    val QUALITY_NAMES = listOf("Low", "Medium", "High")
+    val QUALITY_NAMES = listOf("options.low", "options.medium", "options.high")
     @Volatile var quality = Q_HIGH
     fun putQuality(q: Int) { quality = q.coerceIn(Q_LOW, Q_HIGH) }
     /** Lamp light on the GPU's voxel meshes (Options > Graphics): 0 = off (a lamp-lit world stays on the raycaster), 1 = on, every point lit by its nearest lamp as the raycaster does,
      *  2 = even, the four lamps round a point blended smoothly (no seams where neighbouring lamps differ). */
     const val LAMPS_OFF = 0; const val LAMPS_ON = 1; const val LAMPS_EVEN = 2
-    val LAMP_NAMES = listOf("Off", "On", "Even")
+    val LAMP_NAMES = listOf("preset.off", "options.lamp_on", "options.even")
     @Volatile var gpuLamps = LAMPS_EVEN
     fun putGpuLamps(m: Int) { gpuLamps = m.coerceIn(LAMPS_OFF, LAMPS_EVEN) }
     /** Max DDA steps for wall rays. */
@@ -69,10 +69,10 @@ object Settings {
     fun waterDetail() = quality >= Q_MED
 
     @Volatile var diff = 1   // index into DIFFS: the difficulty of the game being played. Chosen when a game starts and kept in its save, never in the profile
-    val FOG_PRESETS = listOf(0 to "Off", 50 to "Light", 100 to "Default")
+    val FOG_PRESETS = listOf(0 to "preset.off", 50 to "preset.light", 100 to "preset.default")
     val fogScale get() = fog / 100.0
     fun putFog(f: Int) { fog = f.coerceIn(0, 100) }
-    fun fogName(f: Int = fog) = FOG_PRESETS.firstOrNull { it.first == f }?.let { "${T(it.second)} ($f%)" } ?: "${T("Custom")} ($f%)"
+    fun fogName(f: Int = fog) = FOG_PRESETS.firstOrNull { it.first == f }?.let { "${T(it.second)} ($f%)" } ?: "${T("menu.custom")} ($f%)"
     fun fogFromFrac(t: Double): Int {
         val f = (t.coerceIn(0.0, 1.0) * 100).roundToInt()
         return FOG_PRESETS.firstOrNull { abs(it.first - f) <= 3 }?.first ?: f
@@ -80,11 +80,11 @@ object Settings {
     val explore get() = DIFFS[diff].explore
     val hardcore get() = DIFFS[diff].hardcore
     /** Tag shown next to the FPS counter. */
-    fun modeTag() = if (explore) "  ·  " + T("EXPLORE") else if (hardcore) "  ·  " + T("HARDCORE") else ""
+    fun modeTag() = if (explore) "  ·  " + T("menu.explore") else if (hardcore) "  ·  " + T("menu.hardcore") else ""
     fun putDiff(i: Int) { diff = i.coerceIn(0, DIFFS.size - 1) }
-    val PRESETS = listOf(30 to "Narrow", 60 to "Normal", 110 to "Quake Pro")
+    val PRESETS = listOf(30 to "preset.narrow", 60 to "difficulty.normal", 110 to "preset.quake_pro")
     fun set(f: Int) { fov = f.coerceIn(FOV_MIN, FOV_MAX) }
-    fun name(f: Int = fov) = PRESETS.firstOrNull { it.first == f }?.let { "${T(it.second)} ($f)" } ?: "${T("Custom")} ($f)"
+    fun name(f: Int = fov) = PRESETS.firstOrNull { it.first == f }?.let { "${T(it.second)} ($f)" } ?: "${T("menu.custom")} ($f)"
     fun frac(f: Int = fov) = (f - FOV_MIN).toDouble() / (FOV_MAX - FOV_MIN)
     /** Slider position 0..1 -> FOV; sticks to a preset when within 2 degrees of it. */
     fun fromFrac(t: Double): Int {
@@ -106,12 +106,12 @@ object ExploreRules {
     // Monsters are friendly in Explore: they wander and tag along at a polite distance, never chase or hurt (see Game.update).
 }
 val DIFFS = listOf(
-    Diff("Easy", "Fewer, slower entities. Longer sprint.", 0.5, 0.8, 0.8, 0.7, 1.25, 1.4, 0.5, 0.6, 3, 2),
-    Diff("Normal", "The intended experience.", 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.6, 1.0, 2, 1),
-    Diff("Hard", "More, faster entities. Shorter sprint.", 1.5, 1.15, 1.2, 1.3, 0.85, 0.85, 0.65, 1.25, 1, 1),
-    Diff("Nightmare", "A horde, faster than your sprint.", 2.0, 1.3, 1.5, 1.6, 0.7, 0.7, 0.7, 1.6, 1, 0),
-    Diff("Explore", "Friendly monsters. Safe levels.", 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.6, 0.6, 0, 0, explore = true),
+    Diff("difficulty.easy", "difficulty.fewer_slower_entities_longer_sprint", 0.5, 0.8, 0.8, 0.7, 1.25, 1.4, 0.5, 0.6, 3, 2),
+    Diff("difficulty.normal", "difficulty.the_intended_experience", 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.6, 1.0, 2, 1),
+    Diff("difficulty.hard", "difficulty.more_faster_entities_shorter_sprint", 1.5, 1.15, 1.2, 1.3, 0.85, 0.85, 0.65, 1.25, 1, 1),
+    Diff("difficulty.nightmare", "difficulty.a_horde_faster_than_your_sprint", 2.0, 1.3, 1.5, 1.6, 0.7, 0.7, 0.7, 1.6, 1, 0),
+    Diff("difficulty.explore", "difficulty.friendly_monsters_safe_levels", 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.6, 0.6, 0, 0, explore = true),
     // Nightmare numbers, one life: the difficulty is locked for the whole run and death leads to The Grave (Unnumbered Level), which has no exit
-    Diff("Hardcore", "Nightmare, one life. Death leads to The Grave.", 2.0, 1.3, 1.5, 1.6, 0.7, 0.7, 0.7, 1.6, 1, 0, hardcore = true))
+    Diff("difficulty.hardcore", "difficulty.nightmare_one_life_death_leads_to_the", 2.0, 1.3, 1.5, 1.6, 0.7, 0.7, 0.7, 1.6, 1, 0, hardcore = true))
 val HARDCORE_IDX = DIFFS.indexOfFirst { it.hardcore }
-val NIGHTMARE_IDX = DIFFS.indexOfFirst { it.name == "Nightmare" }
+val NIGHTMARE_IDX = DIFFS.indexOfFirst { it.name == "difficulty.nightmare" }
