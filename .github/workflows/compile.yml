@@ -139,6 +139,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      # Optional: a Discord webhook (Channel > Integrations > Webhooks) for release announcements. Without it nothing is posted.
+      DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
     steps:
       - uses: actions/checkout@v4
 
@@ -184,3 +187,15 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "$TITLE" \
             --notes-file notes.md
+
+      - name: Announce on Discord
+        if: env.DISCORD_RELEASE_WEBHOOK != ''
+        continue-on-error: true # a Discord problem must not fail a published release
+        run: |
+          TAG="v${APP_VERSION_MAJOR_MINOR}.$(( ${{ github.run_number }} - APP_VERSION_RUN_BASE ))"
+          TITLE="$(git log -1 --format=%s)"
+          # the release notes are the commit body; Discord embeds show **bold** where GitHub shows ### headings
+          BODY="$(git log -1 --format=%b | sed -E 's/^### (.*)$/**\1**/')"
+          jq -n --arg title "$TITLE" --arg url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" --arg desc "${BODY:0:3900}" \
+            '{embeds: [{title: $title, url: $url, description: $desc, color: 5763719}]}' \
+            | curl -fsS -H 'Content-Type: application/json' -d @- "$DISCORD_RELEASE_WEBHOOK"
