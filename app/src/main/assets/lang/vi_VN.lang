@@ -182,17 +182,17 @@ level.no_one_who_arrives_here_has_ever=
 
 # ===== Options screens =====
 options.vsync=
-options.on=
-options.off=
+options.on=Bật
+options.off=Tắt
 options.on_2=
-options.quality=
-options.fps_limit=
+options.quality=Chất lượng 
+options.fps_limit=Giới hạn FPS
 options.lamp_light=
 options.ult=
-options.low=
-options.medium=
-options.high=
-options.ultimate=
+options.low=Thấp
+options.medium=Trung bình
+options.high=Cao
+options.ultimate=Không giới hạn
 options.even=
 options.low_fewer_rays_sprites_no_grain_high=
 options.lamp_light_the_city_on_the_gpu=
