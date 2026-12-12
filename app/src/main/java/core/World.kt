@@ -107,6 +107,7 @@ val NOCLIPS: Map<Int, List<IntArray>> get() {
 
 private fun computeNoclips(): Map<Int, List<IntArray>> {
     return LEVELS.map { it.id }.associateWith { lv ->
+        levelSpec(lv).noclipCells?.let { fixed -> return@associateWith fixed.take(levelSpec(lv).noclip.size) }
         // Level 0: scattered around the Manila Room. Other levels: around the spawn area.
         val ax = if (lv == 0) Manila.CX + 4 else 4; val ay = if (lv == 0) Manila.CY + 4 else 4
         val out = ArrayList<IntArray>()

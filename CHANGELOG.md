@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+Level 201 is rebuilt as a vaporwave world. This is the first part; its creatures, the VHS tapes and the music are still to come.
+
+### New
+- **Level 201: A E S T H E T I C.** A vast world under one fixed sky: the striped sun sets for ever in the east, and a pale moon hangs over a neon skyline in the west. You arrive in a plaza in the **Neon City**, a metropolis of towers, shops and parks at night, with a glowing grid under your feet. Walk east through the **Cool Desert**, with the ruins of Greek and Roman temples, statues and obelisks on lavender and mint dunes, until you reach the **Sunset Coast**: a peach beach, palm trees, huts, a long pier and a sea that glitters toward the sun.
+- **The way out is a TV.** On the TV square, one block east of the arrival plaza, four pylons are stacks of TVs. Each shows the number of the level behind it, and you leave by noclipping into one: Level 0, Level 11, Level 37 and Level 182.
+
+### Changes
+- Towers are low near the arrival plaza and rise further out, so the sky is open where you arrive.
+- A level can now place its not-quite-solid walls where it wants them (`noclipCells`). Other levels are unchanged.
+
+### Behind the scenes
+- Only the TV pylons draw writing on a wall, and the wall renderers mirror every texture, so the TV textures are drawn mirrored to read correctly.
+
 ## v1.1.0 — 2026-12-10
 
 Everything since the Almond Water model rework.
