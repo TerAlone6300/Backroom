@@ -2,18 +2,22 @@
 
 ## Unreleased
 
-Level 201 is rebuilt as a vaporwave world. This is the first part; its creatures, the VHS tapes and the music are still to come.
+Three levels are new or rebuilt, and Level 201 is rebuilt as well. Each is a first version: the world, its look and its ways out are in; its creatures and special rules are still to come.
 
-### New
-- **Level 201: A E S T H E T I C.** A vast world under one fixed sky: the striped sun sets for ever in the east, and a pale moon hangs over a neon skyline in the west. You arrive in a plaza in the **Neon City**, a metropolis of towers, shops and parks at night, with a glowing grid under your feet. Walk east through the **Cool Desert**, with the ruins of Greek and Roman temples, statues and obelisks on lavender and mint dunes, until you reach the **Sunset Coast**: a peach beach, palm trees, huts, a long pier and a sea that glitters toward the sun.
-- **The way out is a TV.** On the TV square, one block east of the arrival plaza, four pylons are stacks of TVs. Each shows the number of the level behind it, and you leave by noclipping into one: Level 0, Level 11, Level 37 and Level 182.
+### New levels
+- **Level 165: Lying Bliss.** Endless bright green hills under a blue sky with puffy clouds. It is too beautiful: look closely and some of the ground is a dead grey patch, and the tree trunks are bone-pale. Four landmarks stand near where you arrive and are the way out: the greenhouse (Level 182), the barn (Level 1), the silo (Level 37) and the road sign by the road (Level 11).
+- **Level 23: The Petrified Garden.** The inside of a planet-sized tree. Winding dark tunnels open into huge Glow Rooms lit by bioluminescent growth, with ruins and altars standing in the caverns. Hounds hunt here. Ways out lead to Levels 182, 37, 75 and 1.
+
+### Rebuilt levels
+- **Level 182: Aromatherapy** (it replaces City of Dusk). A greenhouse the size of a town inside an enormous forest. Five sections in a row: the Entrance hall, the Outdoor Section with a lawn and a pond, the Floral Section with its flower beds, the Tropical Section jungle, and the Fungi Section, where tall Mykitan mushrooms glow yellow, blue and red. Ways out: the EXIT door (Level 4), the seedling in the Floral Section (Level 23), the wishing well (Level 37), and a survey post far out in the forest (Level 165). Saves made in the old Level 182 move to the nearest free spot.
+- **Level 201: A E S T H E T I C.** A vast vaporwave world under one fixed sky: the striped sun sets for ever in the east, and a pale moon hangs over a neon skyline in the west. You arrive in the plaza of the Neon City. Walk east through the Cool Desert, with its Greek and Roman ruins, to the Sunset Coast, with a beach, a pier and a glittering sea. The way out is a TV: four pylons on the TV square show the number of the level behind them (Levels 0, 11, 37 and 182).
 
 ### Changes
-- Towers are low near the arrival plaza and rise further out, so the sky is open where you arrive.
 - A level can now place its not-quite-solid walls where it wants them (`noclipCells`). Other levels are unchanged.
+- Level 201: towers are low near the arrival plaza and rise further out, so the sky is open where you arrive.
 
 ### Behind the scenes
-- Only the TV pylons draw writing on a wall, and the wall renderers mirror every texture, so the TV textures are drawn mirrored to read correctly.
+- The wall renderers mirror every texture, which only shows on writing. The TV numbers on Level 201 and the EXIT sign on Level 182 are drawn mirrored so they read correctly.
 
 ## v1.1.0 — 2026-12-10
 

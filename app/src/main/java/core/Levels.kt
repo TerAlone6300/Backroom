@@ -40,7 +40,7 @@ interface LevelSpec {
 /** Level numbers are the Backrooms Wikidot numbers (the one unnumbered level, The Grave, is -1): the id of a level IS its number (0 1 2 3 4 5 6 11 37 75 139 182 201 414), in this order. */
 val LEVEL_SPECS: List<LevelSpec> = listOf(
     Level00Threshold, Level01HabitableZone, Level02AbandonedUtilityHalls, Level03ElectricalStation, Level04AbandonedOffice, Level05TerrorHotel, Level06LightsOut,
-    Level11TheCity, Level37Sublimity, Level75Liminality, Level139WarriorsTrial, Level182CityOfDusk, Level201Aesthetic, Level414HortusAeturnus, LevelUnnumberedGrave)
+    Level11TheCity, Level23PetrifiedGarden, Level37Sublimity, Level75Liminality, Level139WarriorsTrial, Level165LyingBliss, Level182Aromatherapy, Level201Aesthetic, Level414HortusAeturnus, LevelUnnumberedGrave)
 
 val LEVELS: List<LevelDef> = LEVEL_SPECS.map { it.def }
 private val SPECS_BY_ID: Map<Int, LevelSpec> = LEVEL_SPECS.associateBy { it.def.id }

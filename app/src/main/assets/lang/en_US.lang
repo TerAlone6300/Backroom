@@ -166,8 +166,6 @@ level.the_warrior_s_trial=THE WARRIOR'S TRIAL
 level.a_tropical_island_a_silent_volcano_and=A tropical island, a silent volcano, and a Warrior who tests you.
 level.the_warrior_tarantulas=THE WARRIOR, TARANTULAS
 level.level_182=LEVEL 182
-level.city_of_dusk=CITY OF DUSK
-level.a_sunset_that_never_sets_over_empty=A sunset that never sets over empty concrete rooms.
 level.level_201=LEVEL 201
 level.a_e_s_t_h_e_t_i_c=A E S T H E T I C
 level.a_vast_vaporwave_world_ruins_an=A vast vaporwave world: a neon city at night, the ruins of Greek and Roman temples in a cool desert, and a coast where the sun never finishes setting. A melody plays that nobody hears the same way.
@@ -214,3 +212,16 @@ level.pansies=PANSIES
 level.hibiscus=HIBISCUS
 level.morning_glories=MORNING GLORIES
 level.roses=ROSES
+
+# ===== Levels 165, 23 and 182 =====
+level.level_165=LEVEL 165
+level.lying_bliss=LYING BLISS
+level.endless_green_hills_under_a_blue_sky=Endless green hills under a blue sky. It is too beautiful, and the grass is what makes it so.
+level.the_vegetation=THE VEGETATION
+level.level_23=LEVEL 23
+level.the_petrified_garden=THE PETRIFIED GARDEN
+level.the_inside_of_a_planet_sized_tree=The inside of a planet-sized tree: winding tunnels, big caverns, glowing rooms, and ruins deep below.
+level.volpes_hounds_smilers_death_rats=VOLPES · HOUNDS · SMILERS · DEATH RATS
+level.aromatherapy=AROMATHERAPY
+level.a_greenhouse_the_size_of_a_town_in=A greenhouse the size of a town in an enormous forest: a lawn, flowers, a jungle and fungi.
+level.mykitan=MYKITAN
