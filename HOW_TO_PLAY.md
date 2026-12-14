@@ -1,4 +1,3 @@
-
 # Hướng dẫn sinh tồn
 
 Tài liệu này tổng hợp thông tin từ khung **Survival Difficulty Class** của các Level xuất hiện trong trò chơi Backrooms. Nội dung được Việt hóa để người chơi dễ theo dõi, đồng thời giữ liên kết trực tiếp đến các trang Wikidot để tiện tra cứu.
@@ -101,6 +100,15 @@ Một số bài viết còn sử dụng hệ thống đánh giá riêng, chẳng
 - **Thông tin khác:** Một đô thị rộng lớn với nhiều công trình và khu vực khác nhau. Đây cũng là một trong những nơi tập trung đông người đi lạc trong Backrooms.
 - **Wikidot:** https://backrooms-wiki.wikidot.com/level-11
 
+### Level 23 — The Petrified Garden
+
+- **Cấp độ:** Class 4?
+- **An toàn:** Unsafe — Không an toàn.
+- **Ổn định:** Overgrown — Môi trường rậm rạp, khó kiểm soát.
+- **Thực thể:** Medium Entity Count — Mật độ thực thể trung bình (Volpes, Hounds, Smilers, Death Rats, Deathmoths…).
+- **Thông tin khác:** Một hành tinh cây khổng lồ (planetoid-sized superorganism). Bên trong gồm đường hầm, hang động (Glow Rooms) được chiếu sáng bởi thực thể sinh học **Gardener’s Sorries**, cùng các tàn tích cổ. Mặt đất là rừng dày. Trong game: lối ra gồm seedling (Level 182), hồ trung tâm (Level 37), rễ dẫn tới Level 75 và thân cây rỗng tới Level 1.
+- **Wikidot:** https://backrooms-wiki.wikidot.com/level-23
+
 ### Level 37 — Sublimity
 
 - **Cấp độ:** Class 0
@@ -131,6 +139,39 @@ Level này sử dụng hệ thống chỉ số riêng thay vì ba dòng mô tả
 - **Thông tin khác:** Một hòn đảo nằm giữa đại dương rộng lớn, có khí hậu nhiệt đới và một ngọn núi lửa đã ngừng hoạt động. Level được cai quản bởi thực thể có tên The Warrior. Người đi lạc phải vượt qua các thử thách để có thể rời khỏi nơi này.
 - **Wikidot:** https://backrooms-wiki.wikidot.com/level-139
 
+### Level 165 — Lying Bliss
+
+- **Cấp độ:** Deadzone / rất nguy hiểm (theo Wikidot hiện tại).
+- **An toàn:** Unsafe — Ảo giác độc hại.
+- **Ổn định:** Unsecure.
+- **Thực thể:** Chủ yếu là bản thân thảm thực vật (không phải thực thể đi lại thông thường).
+- **Thông tin khác:** Những ngọn đồi xanh mướt dưới bầu trời xanh chỉ là ảo ảnh do “cỏ” (thảm thực vật đang chết) tiết độc tố gây ra. Máy ảnh ghi lại được diện mạo thật. Trong game: địa hình đồi xanh với các mốc quan trọng (nhà kính → Level 182, chuồng → Level 1, silo → Level 37, biển báo → Level 11).
+- **Wikidot:** https://backrooms-wiki.wikidot.com/level-165
+
+### Level 182 — Aromatherapy
+
+- **Cấp độ:** Class 2
+- **An toàn / ổn định / thực thể:** Khung phân loại trên Wikidot còn trường chưa điền đầy đủ; môi trường có nguy cơ sinh học từ nấm.
+- **Thông tin khác:** Nhà kính khổng lồ nằm trong rừng, chia thành nhiều khu: Entrance, Outdoor (bãi cỏ + ao), Floral, Tropical và Fungi (Mykitan — vàng độc, xanh gây ảo giác, đỏ có tính chữa lành/mô phỏng tế bào). Trong game: lối ra gồm cửa thoát (Level 4), seedling (Level 23), giếng ước (Level 37) và cột khảo sát trong rừng (Level 165).
+- **Wikidot:** https://backrooms-wiki.wikidot.com/level-182
+
+### Level 201 — A E S T H E T I C
+
+- **Cấp độ:** Class 1
+- **An toàn:** Tương đối an toàn hơn nhiều level khác, nhưng có hiện tượng “Tune-Out” (biến thành Static Ghost nếu chìm quá sâu vào nhạc nền).
+- **Ổn định / thực thể:** Có Static Ghosts, Binary Fish (ở vùng biển), Light Traffic ở Neon City.
+- **Thông tin khác:** Thế giới vaporwave gồm Neon City (thành phố đêm neon), Cool Desert (đền thờ Hy-La Mã + cát tím/mint) và Sunset Coast (bãi biển + cầu tàu, mặt trời luôn lặn). Trong game: bốn bức tường noclip là TV dẫn tới Level 0, 11, 37 và 182.
+- **Wikidot:** https://backrooms-wiki.wikidot.com/level-201
+
+### Level 414 — Hortus Aeturnus
+
+- **Cấp độ:** Class Habitable
+- **An toàn:** Safe From Harm — An toàn nếu không gây hại.
+- **Ổn định:** Secure / Friendly Community.
+- **Thực thể:** Ivlania (thực thể giống người-thực vật, thân thiện, sống cộng đồng).
+- **Thông tin khác:** Khu vườn bất tận dưới bầu trời mùa xuân vĩnh cửu: rừng, thung lũng hoa cẩm tú cầu / giấy, thị trấn, nhà kính, lâu đài Everspring Atrium. Lối vào qua dây leo phát sáng; lối ra bằng cách **ước muốn rời đi** → đường đá lát với hoa hai bên (loại hoa chỉ ra level đích). Trong game được đánh dấu `safe = true`, `danger = 0`.
+- **Wikidot:** https://backrooms-wiki.wikidot.com/level-414
+
 ### The Grave — Unnumbered Level
 
 - **Cấp độ:** Class 0
@@ -146,7 +187,8 @@ Level này sử dụng hệ thống chỉ số riêng thay vì ba dòng mô tả
 
 - Các trường có nội dung `{$one}`, `{$two}` hoặc `{$three}` là dữ liệu mẫu chưa được tác giả điền. Tài liệu này không tự suy đoán nội dung còn thiếu.
 - Một số bài viết có thể chứa nhiều bản nháp hoặc nội dung cũ được nhúng trong cùng trang. Thông tin trong tài liệu này ưu tiên khung phân loại của bài viết chính.
-- Level 182 và Level 201 không được đưa vào danh sách vì nội dung trong trò chơi chưa được cập nhật theo các bài viết Wikidot tương ứng.
+- Level 182 (Aromatherapy) và Level 201 (A E S T H E T I C) hiện đã được triển khai trong game theo tên và chủ đề chính của bài viết Wikidot tương ứng (trước đây từng được ghi chú là chưa khớp).
+- Level 23, 165 và 414 là các level mở rộng mới được thêm vào game, lấy cảm hứng trực tiếp từ các bài viết Wikidot tương ứng.
 
 **Nguồn tham khảo về hệ thống phân loại:**  
 https://backrooms-wiki.wikidot.com/sd-class-guide

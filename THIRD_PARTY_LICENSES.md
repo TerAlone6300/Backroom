@@ -163,6 +163,17 @@ https://backrooms-wiki.wikidot.com/level-11
 
 License: CC BY-SA 3.0.
 
+Level 23 - The Petrified Garden
+
+Original concept and article on the Backrooms Wikidot.
+
+Source:
+https://backrooms-wiki.wikidot.com/level-23
+
+License: CC BY-SA 3.0.
+
+The game's implementation features procedural tunnels, glow rooms, ruins and entity types inspired by the article (Volpes, Hounds, Smilers, Death Rats, etc.).
+
 Level 37 - Sublimity
 
 Author:
@@ -211,6 +222,64 @@ License: CC BY-SA 3.0.
 
 Additional original article media contributors are acknowledged by the source page. The game's procedural island environment should not be represented as containing those original photographs unless they are actually included.
 
+Level 165 - Lying Bliss
+
+Author:
+
+- Praetor3005
+
+Additional feedback credited on the original page:
+
+- LaundryFan_04
+- DrAkimoto
+- Greggita Mahayfaio
+
+Source:
+https://backrooms-wiki.wikidot.com/level-165
+
+License: CC BY-SA 3.0.
+
+The game's open-world green hills and landmarks are an adaptation of the deceptive "lying bliss" concept.
+
+Level 182 - Aromatherapy
+
+Original article on the Backrooms Wikidot (author credits as listed on the page).
+
+Source:
+https://backrooms-wiki.wikidot.com/level-182
+
+License: CC BY-SA 3.0.
+
+The game's greenhouse sections (Entrance, Outdoor, Floral, Tropical, Fungi with Mykitan variants) follow the structure and themes of the Wikidot article.
+
+Level 201 - A E S T H E T I C
+
+Original article on the Backrooms Wikidot (currently marked as outdated relative to current writing standards, but remains the reference).
+
+Source:
+https://backrooms-wiki.wikidot.com/level-201
+
+License: CC BY-SA 3.0.
+
+The game's Neon City / Cool Desert / Sunset Coast layout and vaporwave aesthetic are adapted from this article.
+
+Level 414 - Hortus Aeturnus
+
+Author:
+
+- PrinceBun
+
+Additional contribution:
+
+- Ambience button coded by scutoid studios (credited on the page).
+
+Source:
+https://backrooms-wiki.wikidot.com/level-414
+
+License: CC BY-SA 3.0.
+
+The game's endless spring garden, Ivlania, landmarks (Everspring Atrium, glasshouses, floral valleys) and "wish to leave" exit mechanic are direct adaptations of the article.
+
 Unnumbered Level - The Grave
 
 Author:
@@ -232,35 +301,7 @@ Individual media retain their own licenses, including CC BY-SA 3.0 and the Pixab
 
 ---
 
-3. Original and Reinterpreted Game Levels
-
-The following implementations are not attributed to unrelated Wikidot articles solely because they share a level number.
-
-Level 182 - City of Dusk
-
-The game's implementation uses its own level name, environment design, and procedural generation.
-
-The official Backrooms Wikidot Level 182 is titled "Aromatherapy", authored by Red-eyes Dragoon.
-
-Source:
-https://backrooms-wiki.wikidot.com/level-182
-
-The two works are not interchangeable. This game implementation is not claimed to reproduce that article.
-
-Level 201 - The Threshold
-
-The game's implementation is titled "The Threshold".
-
-The official Backrooms Wikidot Level 201 is titled "A E S T H E T I C", authored by mike14264.
-
-Source:
-https://backrooms-wiki.wikidot.com/level-201
-
-The game's implementation is not claimed to reproduce that article.
-
----
-
-4. Original Game Development
+3. Original Game Development
 
 The following project components are developed specifically for Backrooms:
 
@@ -286,7 +327,7 @@ The procedural environments and original implementation code are distinguished f
 
 ---
 
-5. Software and Build Tools
+4. Software and Build Tools
 
 The project currently declares the following build tools:
 
@@ -307,7 +348,7 @@ Each build tool retains its own license and copyright notices.
 
 ---
 
-6. Media and Asset Attribution
+5. Media and Asset Attribution
 
 Original Project Assets
 
@@ -320,7 +361,7 @@ TerAlone6300 and are licensed under GNU General Public License v3.0 only
 
 ---
 
-7. Attribution Requirements
+6. Attribution Requirements
 
 For every additional third-party work incorporated into the project, the following information should be recorded:
 
@@ -336,7 +377,7 @@ When distributing adapted Creative Commons content, the project must provide app
 
 ---
 
-8. Disclaimer
+7. Disclaimer
 
 Backrooms is an independent fan-made project inspired by the collaborative Backrooms universe.
 
