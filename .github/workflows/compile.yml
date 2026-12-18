@@ -49,8 +49,19 @@ jobs:
       - name: Build backrooms.jar
         run: kotlinc app/src/main/java/core/*.kt app/src/main/java/core/levels/*.kt desktop/*.kt -include-runtime -d backrooms.jar
 
-      - name: Bundle models and language files into the jar
-        run: jar uf backrooms.jar -C app/src/main/assets models -C app/src/main/assets lang
+      - name: Bundle models, language files and sound into the jar
+        run: jar uf backrooms.jar -C app/src/main/assets models -C app/src/main/assets lang -C app/src/main/assets audio
+
+      # Java cannot read Ogg Vorbis by itself: VorbisSPI + JOrbis (from Ubuntu's packages) decode the .ogg files. Without them the game is just silent.
+      - name: Bundle the Ogg Vorbis decoder into the jar
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libvorbisspi-java libjorbis-java libtritonus-java
+          mkdir spi
+          for j in vorbisspi jorbis jogg tritonus_share; do
+            unzip -qo "/usr/share/java/$j.jar" -d spi -x 'META-INF/MANIFEST.MF' 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/INDEX.LIST'
+          done
+          jar uf backrooms.jar -C spi .
 
       # The jar carries its own version (read by the in-game update check). Same number as the APK and the release tag: 1.1.<run number - RUN_BASE> (the env block at the top).
       # This must happen BEFORE signing, because every file in a signed jar is covered by the signature.

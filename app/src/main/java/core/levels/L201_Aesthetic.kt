@@ -13,6 +13,7 @@ object Level201Aesthetic : LevelSpec {
     override val flicker = doubleArrayOf(0.0, 0.0, 1.0)     // no lamps: everything glows by itself
     override val world: OpenWorld? = Aesthetic
     override val spawn = doubleArrayOf(0.5, 0.5)
+    override fun ambient(x: Double, y: Double) = "level_201_" + arrayOf("city", "desert", "coast")[Aesthetic.zone(Math.floor(x).toInt(), Math.floor(y).toInt())]
     override fun wall(x: Int, y: Int) = Aesthetic.wall(x, y)
     override fun textures(t: TexSet) = t.paint { x, y, i ->
         val v = (70 + 150 * hf(x, y, 2090)).toInt()          // only the grain of this floor texture is used (see Aesthetic.ground)
@@ -37,6 +38,8 @@ object Aesthetic : OpenWorld {
     private const val K_HUT = 13; private const val K_GUARD = 14; private const val K_POST = 15; private const val K_ROCK = 16
 
     // ---------- where things are ----------
+    /** 0 Neon City, 1 Cool Desert, 2 Sunset Coast. */
+    fun zone(x: Int, y: Int) = zoneAt(x, y)
     private fun zoneAt(x: Int, y: Int): Int { val xe = x + (hf(Math.floorDiv(y, 7), 0, 2001) * 18).toInt() - 9; return if (xe < 120) 0 else if (xe < 420) 1 else 2 }
     private fun shoreX(y: Int) = 470 + (hf(Math.floorDiv(y, 5), 1, 2002) * 10).toInt()
 

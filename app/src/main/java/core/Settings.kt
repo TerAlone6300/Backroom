@@ -39,6 +39,11 @@ object Settings {
     /** When true, prefer vsync (FIFO / eglSwapInterval 1). When false, prefer uncapped present (MAILBOX/IMMEDIATE / interval 0). */
     @Volatile var vsync = true
     fun putVsync(on: Boolean) { vsync = on }
+    /** Options > Sound: loudness of the soundtrack and of the ambient sound, 0.0 (off) to 1.0. */
+    @Volatile var musicVol = 0.8
+    @Volatile var ambientVol = 0.8
+    fun putMusicVol(v: Double) { musicVol = (Math.round(v.coerceIn(0.0, 1.0) * 10) / 10.0) }
+    fun putAmbientVol(v: Double) { ambientVol = (Math.round(v.coerceIn(0.0, 1.0) * 10) / 10.0) }
 
     /**
      * Render quality (Sodium/Iris-style cost knobs). Affects GPU path and Canvas:

@@ -224,3 +224,8 @@ level.volpes_hounds_smilers_death_rats=
 level.aromatherapy=
 level.a_greenhouse_the_size_of_a_town_in=
 level.mykitan=
+
+# ===== Sound =====
+menu.sound=
+options.music=
+options.ambient=

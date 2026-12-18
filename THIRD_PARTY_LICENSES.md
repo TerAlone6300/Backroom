@@ -346,6 +346,17 @@ Android platform APIs, Java standard libraries, and native system interfaces are
 
 Each build tool retains its own license and copyright notices.
 
+Libraries bundled in the desktop JAR
+
+Java cannot read Ogg Vorbis sound files by itself, so the build adds a decoder to the desktop JAR:
+
+Library| Version (Ubuntu package)| License| Copyright
+VorbisSPI| 1.0.3 (libvorbisspi-java)| GNU LGPL, version 2 or later| JavaZOOM and the VorbisSPI authors
+JOrbis and JOgg| 0.0.17 (libjorbis-java)| GNU LGPL, version 2 or later| (C) 2000 ymnk, JCraft, Inc.
+Tritonus share classes| 0.3.6 (libtritonus-java)| GNU LGPL, version 2 or later| The Tritonus authors
+
+The classes are added unchanged, as separate classes inside the JAR (see ".github/workflows/compile.yml"). A JAR is an ordinary zip file, so they can be replaced with other versions of the same libraries. Their source code is available from the Ubuntu source packages "libvorbisspi-java", "libjorbis-java" and "libtritonus-java" and from the upstream projects. The Android app does not contain them: it uses Android's own Ogg Vorbis support.
+
 ---
 
 5. Media and Asset Attribution

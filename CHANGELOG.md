@@ -2,7 +2,12 @@
 
 ## Unreleased
 
-Three levels are new or rebuilt, and Level 201 is rebuilt as well. Each is a first version: the world, its look and its ways out are in; its creatures and special rules are still to come.
+The game gets sound support, three new or rebuilt levels (165, 23 and 182), and a rebuilt Level 201. The levels are first versions: the world, its look and its ways out are in; their creatures and special rules are still to come.
+
+### Sound
+- The game can now play a **soundtrack** and an **ambient sound** (`.ogg` files). Music plays on the title screen and in every level, and each level has its own ambient sound; Level 201 and Level 182 change their ambient sound with the area you are in, for example the city, the desert and the coast. Tracks cross-fade when you change level, and the sound is lowered while the game is paused.
+- **Options > Sound** sets the volume of the music and of the ambient sound, in steps of 10%. It is saved with your other settings.
+- The sound files themselves are not in this build yet, so the game is still silent. Where each file goes is written in `docs/audio.md`, and `python3 tools/check_audio.py` lists what is there and what is missing.
 
 ### New levels
 - **Level 165: Lying Bliss.** Endless bright green hills under a blue sky with puffy clouds. It is too beautiful: look closely and some of the ground is a dead grey patch, and the tree trunks are bone-pale. Four landmarks stand near where you arrive and are the way out: the greenhouse (Level 182), the barn (Level 1), the silo (Level 37) and the road sign by the road (Level 11).
@@ -17,6 +22,7 @@ Three levels are new or rebuilt, and Level 201 is rebuilt as well. Each is a fir
 - Level 201: towers are low near the arrival plaza and rise further out, so the sky is open where you arrive.
 
 ### Behind the scenes
+- Desktop sound is decoded by VorbisSPI and JOrbis (LGPL), which the build adds to the jar. Android plays `.ogg` with its own `MediaPlayer`.
 - The wall renderers mirror every texture, which only shows on writing. The TV numbers on Level 201 and the EXIT sign on Level 182 are drawn mirrored so they read correctly.
 
 ## v1.1.0 — 2026-12-10

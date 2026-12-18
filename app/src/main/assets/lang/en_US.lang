@@ -225,3 +225,8 @@ level.volpes_hounds_smilers_death_rats=VOLPES · HOUNDS · SMILERS · DEATH RATS
 level.aromatherapy=AROMATHERAPY
 level.a_greenhouse_the_size_of_a_town_in=A greenhouse the size of a town in an enormous forest: a lawn, flowers, a jungle and fungi.
 level.mykitan=MYKITAN
+
+# ===== Sound =====
+menu.sound=SOUND
+options.music=MUSIC
+options.ambient=AMBIENT

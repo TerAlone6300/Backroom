@@ -16,11 +16,13 @@ import kotlin.math.*
 
 class MainActivity : Activity() {
     private var view: GameView? = null
+    private var sound: AndroidSound? = null
     private lateinit var updates: UpdateHelper
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         I18n.reader = { path -> runCatching { assets.open(path) }.getOrNull() } // the language files, before the saved language is read
+        sound = AndroidSound(this); Sound.backend = sound
         Store.init(File(filesDir, "backrooms"))
         updates = UpdateHelper(this); updates.loadVersion()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -31,7 +33,9 @@ class MainActivity : Activity() {
         updates.check() // every launch: is there a newer release?
     }
 
-    override fun onResume() { super.onResume(); updates.onResume() }
+    override fun onResume() { super.onResume(); updates.onResume(); sound?.resume() }
+    override fun onPause() { super.onPause(); sound?.pause() }
+    override fun onDestroy() { super.onDestroy(); Sound.stopAll(); sound?.release(); Sound.backend = null }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -54,7 +58,7 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
     @Volatile private var scr = Scr.MAIN
     @Volatile private var playing = false // a game session exists (running or paused)
     private var optBack = Scr.MAIN
-    private var optPage = 0 // 0 = Options, 1 = its Graphics page, 2 = its Language page
+    private var optPage = 0 // 0 = Options, 1 = its Graphics page, 2 = its Language page, 3 = its Sound page
     private var slot: String? = null      // save slot of the running game (null = not saved yet)
     @Volatile private var running = false
     private var thread: Thread? = null
@@ -403,6 +407,7 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
     private fun drawOptions(c: Canvas) {
         if (optPage == 1) return drawGraphics(c)
         if (optPage == 2) return drawLanguage(c)
+        if (optPage == 3) return drawSound(c)
         val w = c.width.toFloat(); val h = c.height.toFloat(); val a = acc(levelDef(0))
         dim(c, 220, 200)
         heading(c, "menu.options", a, h * 0.15f)
@@ -423,9 +428,26 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
         }
         small(c, if (playing && g.hardcoreRun) "menu.hardcore_run_difficulty_is_locked" else DIFFS[Settings.diff].blurb, dl, y + 8 * dp, 9.5f, Color.rgb(200, 195, 160), Paint.Align.LEFT)
         }
-        btn(c, RectF(w / 2 - 160 * dp, h - 52 * dp, w / 2 - 55 * dp, h - 12 * dp), "menu.back", false, a) { closeOptions() }
-        btn(c, RectF(w / 2 - 45 * dp, h - 52 * dp, w / 2 + 55 * dp, h - 12 * dp), "menu.graphics", false, a) { optPage = 1 }
-        btn(c, RectF(w / 2 + 65 * dp, h - 52 * dp, w / 2 + 175 * dp, h - 12 * dp), I18n.langName().uppercase(), false, a) { optPage = 2 }
+        btn(c, RectF(w / 2 - 215 * dp, h - 52 * dp, w / 2 - 115 * dp, h - 12 * dp), "menu.back", false, a) { closeOptions() }
+        btn(c, RectF(w / 2 - 105 * dp, h - 52 * dp, w / 2 - 5 * dp, h - 12 * dp), "menu.graphics", false, a) { optPage = 1 }
+        btn(c, RectF(w / 2 + 5 * dp, h - 52 * dp, w / 2 + 105 * dp, h - 12 * dp), "menu.sound", false, a) { optPage = 3 }
+        btn(c, RectF(w / 2 + 115 * dp, h - 52 * dp, w / 2 + 215 * dp, h - 12 * dp), I18n.langName().uppercase(), false, a) { optPage = 2 }
+    }
+
+    /** Options > Sound: how loud the soundtrack and the ambient sound are, in steps of 10%. */
+    private fun drawSound(c: Canvas) {
+        val w = c.width.toFloat(); val h = c.height.toFloat(); val a = acc(levelDef(0))
+        dim(c, 220, 200)
+        heading(c, "menu.sound", a, h * 0.15f)
+        val bh = min(44 * dp, h * 0.12f); val bw = bh * 1.6f
+        fun row(y: Float, key: String, v: Double, set: (Double) -> Unit) {
+            btn(c, RectF(w / 2 - 150 * dp, y, w / 2 - 150 * dp + bw, y + bh), "\u2212", false, a) { set(v - 0.1); Store.saveProfile() }
+            small(c, "${T(key)}  ·  ${if (v <= 0.0) T("options.off") else "${Math.round(v * 100)}%"}", w / 2, y + bh * 0.62f, 14f, Color.rgb(235, 228, 195), Paint.Align.CENTER, 0.12f, true)
+            btn(c, RectF(w / 2 + 150 * dp - bw, y, w / 2 + 150 * dp, y + bh), "+", true, a) { set(v + 0.1); Store.saveProfile() }
+        }
+        row(h * 0.30f, "options.music", Settings.musicVol) { Settings.putMusicVol(it) }
+        row(h * 0.50f, "options.ambient", Settings.ambientVol) { Settings.putAmbientVol(it) }
+        btn(c, RectF(w / 2 - 70 * dp, h - 48 * dp, w / 2 + 70 * dp, h - 12 * dp), "menu.back", false, a) { optPage = 0 }
     }
 
     /** Options > Language: one button per language in lang/languages.lang; the current one is filled. Picking one switches at once. */
@@ -683,6 +705,7 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
                 }
                 fg = g; fo = n?.others?.values ?: emptyList(); fh = scr == Scr.GAME
             }
+            Sound.update(dt, scr, playing, g.level, g.x, g.y, g.dead)
             val onGpu = drawFrame(fg, t, fo, fh) // true: the 3D view is on the GPU surface under this one
             val c = lock() ?: continue
             try {

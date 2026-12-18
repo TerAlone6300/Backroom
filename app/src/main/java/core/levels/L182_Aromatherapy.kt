@@ -13,6 +13,7 @@ object Level182Aromatherapy : LevelSpec {
     override val flicker = doubleArrayOf(0.0, 0.0, 1.0)
     override val world: OpenWorld? = Greenhouse
     override val spawn = doubleArrayOf(8.5, 0.5)
+    override fun ambient(x: Double, y: Double) = "level_182_" + Greenhouse.area(Math.floor(x).toInt(), Math.floor(y).toInt())
     override fun wall(x: Int, y: Int) = Greenhouse.wall(x, y)
     override fun textures(t: TexSet) = t.paint { x, y, i ->
         val v = (60 + 150 * hf(x, y, 1820)).toInt(); floor[i] = pack(v, v, v); wall[i] = pack(40, 120, 60); ceil[i] = pack(160, 220, 200); panel[i] = pack(255, 255, 255)
@@ -34,6 +35,8 @@ object Greenhouse : OpenWorld {
 
     private const val X1 = 300; private const val Y0 = -40; private const val Y1 = 40
     private fun inside(x: Int, y: Int) = x in 0..X1 && y in Y0..Y1
+    /** The area for the ambient sound: forest, entrance, outdoor, floral, tropical or fungi. */
+    fun area(x: Int, y: Int) = if (!inside(x, y)) "forest" else arrayOf("entrance", "outdoor", "floral", "tropical", "fungi")[section(x)]
     /** 0 Entrance, 1 Outdoor, 2 Floral, 3 Tropical, 4 Fungi (x only). */
     private fun section(x: Int) = if (x < 40) 0 else if (x < 110) 1 else if (x < 170) 2 else if (x < 240) 3 else 4
     private fun partition(x: Int) = x == 40 || x == 110 || x == 170 || x == 240

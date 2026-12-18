@@ -18,6 +18,8 @@ interface LevelSpec {
     val def: LevelDef
     /** Level ids its 4 not-quite-solid noclip walls lead to. */
     val noclip: IntArray
+    /** The ambient sound at a place: the name of a file in assets/audio/ambient (without .ogg). Falls back to level_<id>; silent when neither file exists. */
+    fun ambient(x: Double, y: Double): String = soundId(def.id)
     /** Where those walls are, when the level places them itself (one wall cell per entry of [noclip]); null = they are found around the spawn (see NOCLIPS). */
     val noclipCells: List<IntArray>? get() = null
     /** Lamp flicker: thresholds on a per-lamp random number: below [0] (x0.4) the lamp is broken (stutters), below [1] it hums, below [2] it is dead. */

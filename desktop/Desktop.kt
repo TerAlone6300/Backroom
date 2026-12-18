@@ -79,6 +79,7 @@ fun main(argv: Array<String>) {
     var slot: String? = null; var optBack = Scr.MAIN; var saves: List<SaveData> = emptyList()
     var levelsOpen = false; var levelsAnim = 0.0; var scrollY = 0
     var langOpen = false // Options > Language: the list of languages is showing instead of the options
+    var soundOpen = false // Options > Sound: the volume page is showing instead of the options
     var fovR: Rectangle? = null; var fogR: Rectangle? = null; var slideId = 0 /* 0 none, 1 FOV, 2 fog */; var mpos = Point(-1, -1)
     val hits = ArrayList<Pair<Rectangle, () -> Unit>>() // rebuilt on every paint; the newest (topmost) one containing the click wins
     val robot = try { Robot() } catch (_: Exception) { null }
@@ -101,8 +102,8 @@ fun main(argv: Array<String>) {
     }
     fun pickDifficulty(i: Int) { if (i in DIFFS.indices) { Settings.putDiff(i); startGame(pendAddr, pendLv) } }
     fun openSaves() { saves = Store.list(); scrollY = 0; levelsOpen = false; scr = Scr.SAVES }
-    fun openOptions(from: Scr) { optBack = from; levelsOpen = false; langOpen = false; scr = Scr.OPTIONS }
-    fun closeOptions() { Store.saveProfile(); langOpen = false; scr = optBack }
+    fun openOptions(from: Scr) { optBack = from; levelsOpen = false; langOpen = false; soundOpen = false; scr = Scr.OPTIONS }
+    fun closeOptions() { Store.saveProfile(); langOpen = false; soundOpen = false; scr = optBack }
     fun pause() { scr = Scr.PAUSE; setCursor(false) }
     fun resume() { recenter = true; scr = Scr.GAME; setCursor(true) }
     fun saveAndQuit() {
@@ -120,7 +121,7 @@ fun main(argv: Array<String>) {
             Scr.MAIN -> if (levelsOpen) levelsOpen = false else System.exit(0)
             Scr.SAVES, Scr.MULTI -> scr = Scr.MAIN
             Scr.DIFFICULTY -> scr = pickBack
-            Scr.OPTIONS -> if (langOpen) langOpen = false else closeOptions()
+            Scr.OPTIONS -> if (langOpen) langOpen = false else if (soundOpen) soundOpen = false else closeOptions()
             Scr.PAUSE -> resume()
             Scr.GAME -> pause()
         }
@@ -340,8 +341,26 @@ fun main(argv: Array<String>) {
             btn(g2, Rectangle(cx - 80, hh - bb - hh / 40, 160, bb), "menu.back", false, ac) { langOpen = false }
         }
 
+        /** Options > Sound: how loud the soundtrack and the ambient sound are, in steps of 10%. */
+        fun drawSound(g2: Graphics2D) {
+            val w = width; val hh = height; val cx = w / 2; val ac = Color(levelDef(0).accent)
+            dim(g2, 220, 200)
+            heading(g2, "menu.sound", ac, 0.15)
+            val bh = hh / 12; val bw = bh * 2
+            fun row(y: Int, key: String, v: Double, set: (Double) -> Unit) {
+                btn(g2, Rectangle(cx - 300, y, bw, bh), "\u2212", false, ac) { set(v - 0.1); Store.saveProfile() }
+                txt(g2, "${T(key)}  ·  ${if (v <= 0.0) T("options.off") else "${Math.round(v * 100)}%"}", cx, y + bh * 2 / 3, spaced(Font("SansSerif", Font.BOLD, hh / 30), 0.2f), Color(235, 228, 195))
+                btn(g2, Rectangle(cx + 300 - bw, y, bw, bh), "+", true, ac) { set(v + 0.1); Store.saveProfile() }
+            }
+            row((hh * 0.34).toInt(), "options.music", Settings.musicVol) { Settings.putMusicVol(it) }
+            row((hh * 0.52).toInt(), "options.ambient", Settings.ambientVol) { Settings.putAmbientVol(it) }
+            val bb = hh / 14
+            btn(g2, Rectangle(cx - 80, hh - bb - hh / 40, 160, bb), "menu.back", false, ac) { soundOpen = false }
+        }
+
         fun drawOptions(g2: Graphics2D) {
             if (langOpen) return drawLanguage(g2)
+            if (soundOpen) return drawSound(g2)
             val w = width; val hh = height; val cx = w / 2; val ac = Color(levelDef(0).accent)
             dim(g2, 220, 200)
             heading(g2, "menu.options", ac, 0.15)
@@ -394,8 +413,9 @@ fun main(argv: Array<String>) {
             }
             txt(g2, "menu.drag_the_sliders_left_right_fine_tune", cx, hh - hh / 9, Font("SansSerif", Font.ITALIC, hh / 56), Color(170, 165, 140))
             val bb = hh / 14
-            btn(g2, Rectangle(cx - 200, hh - bb - hh / 40, 160, bb), "menu.back", false, ac) { closeOptions() }
-            btn(g2, Rectangle(cx - 20, hh - bb - hh / 40, 320, bb), "${T("menu.language")}: ${I18n.langName()}", false, ac) { langOpen = true }
+            btn(g2, Rectangle(cx - 345, hh - bb - hh / 40, 190, bb), "menu.sound", false, ac) { soundOpen = true }
+            btn(g2, Rectangle(cx - 145, hh - bb - hh / 40, 160, bb), "menu.back", false, ac) { closeOptions() }
+            btn(g2, Rectangle(cx + 25, hh - bb - hh / 40, 320, bb), "${T("menu.language")}: ${I18n.langName()}", false, ac) { langOpen = true }
         }
 
         fun drawPause(g2: Graphics2D) {
@@ -486,8 +506,8 @@ fun main(argv: Array<String>) {
                 in KeyEvent.VK_1..KeyEvent.VK_6 -> if (scr == Scr.DIFFICULTY) pickDifficulty(e.keyCode - KeyEvent.VK_1)
                 KeyEvent.VK_E -> if (scr == Scr.GAME) g.eatReq = true
                 KeyEvent.VK_Q -> if (scr == Scr.GAME) g.drinkReq = true
-                KeyEvent.VK_LEFT -> if (scr == Scr.OPTIONS && !langOpen) { Settings.set(Settings.fov - 1); Store.saveProfile() }
-                KeyEvent.VK_RIGHT -> if (scr == Scr.OPTIONS && !langOpen) { Settings.set(Settings.fov + 1); Store.saveProfile() }
+                KeyEvent.VK_LEFT -> if (scr == Scr.OPTIONS && !langOpen && !soundOpen) { Settings.set(Settings.fov - 1); Store.saveProfile() }
+                KeyEvent.VK_RIGHT -> if (scr == Scr.OPTIONS && !langOpen && !soundOpen) { Settings.set(Settings.fov + 1); Store.saveProfile() }
             }
             keys.add(e.keyCode)
         }
@@ -521,6 +541,7 @@ fun main(argv: Array<String>) {
     panel.requestFocusInWindow()
     startUpdateCheck { frame } // in the background: asks GitHub Releases whether a newer build exists
 
+    try { Sound.backend = DesktopSound() } catch (e: Throwable) { System.err.println("sound: $e") }
     var last = System.nanoTime(); var t = 0.0; var lastSend = 0L
     while (true) {
         if (cur.get().r.H != Settings.frameH) { val old = cur.get(); cur.set(FrameBuf(Settings.frameW, Settings.frameH)); old.r.close() } // Options changed the frame size
@@ -554,6 +575,7 @@ fun main(argv: Array<String>) {
             }
             cur.get().let { it.r.render(it.px, g, t, n?.others?.values ?: emptyList(), scr == Scr.GAME, n?.playerSkins ?: emptyMap()) }
         }
+        Sound.update(dt, scr, playing, g.level, g.x, g.y, g.dead)
         panel.repaint()
         // FPS limit (0 = Ultimate). Desktop has no real VSync control on the Swing path; sleep still paces the loop.
         val limit = Settings.fpsLimit
