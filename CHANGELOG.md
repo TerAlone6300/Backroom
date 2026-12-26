@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixes
+- Vietnamese is now drawn in the same font as English. The game asked each computer and phone for its own default font, and where that font lacked some Vietnamese letters they were drawn in a different one. The game now ships Noto Sans and Noto Serif (SIL Open Font License) and uses them for every language, on Desktop and Android.
+
+## v1.1.3
+
 The game gets sound support, three new or rebuilt levels (165, 23 and 182), and a rebuilt Level 201. The levels are first versions: the world, its look and its ways out are in; their creatures and special rules are still to come.
 
 ### Sound

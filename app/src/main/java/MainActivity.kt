@@ -22,6 +22,7 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         I18n.reader = { path -> runCatching { assets.open(path) }.getOrNull() } // the language files, before the saved language is read
+        AndroidFonts.init(this)
         sound = AndroidSound(this); Sound.backend = sound
         Store.init(File(filesDir, "backrooms"))
         updates = UpdateHelper(this); updates.loadVersion()
@@ -81,8 +82,8 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
     private var dX = 0f; private var dY = 0f; private var lastY = 0f
 
     private val dp = resources.displayMetrics.density
-    private val pText = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; setShadowLayer(4f, 2f, 2f, Color.argb(190, 0, 0, 0)) }
-    private val pTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD); textAlign = Paint.Align.CENTER }
+    private val pText = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = AndroidFonts.bold; setShadowLayer(4f, 2f, 2f, Color.argb(190, 0, 0, 0)) }
+    private val pTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = AndroidFonts.serifBold; textAlign = Paint.Align.CENTER }
     private val pFill = Paint(Paint.ANTI_ALIAS_FLAG)
 
     // touch state
@@ -240,7 +241,7 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
         pFill.style = Paint.Style.FILL; pFill.color = if (filled) color else Color.argb(150, 0, 0, 0)
         c.drawRoundRect(rc, 16 * dp, 16 * dp, pFill)
         if (!filled) { pFill.style = Paint.Style.STROKE; pFill.strokeWidth = 2 * dp; pFill.color = color; c.drawRoundRect(rc, 16 * dp, 16 * dp, pFill) }
-        pText.textAlign = Paint.Align.CENTER; pText.typeface = Typeface.DEFAULT_BOLD; pText.textSize = 15 * dp; pText.letterSpacing = 0.15f
+        pText.textAlign = Paint.Align.CENTER; pText.typeface = AndroidFonts.bold; pText.textSize = 15 * dp; pText.letterSpacing = 0.15f
         pText.color = if (filled) Color.rgb(30, 24, 6) else color
         c.drawT(label, rc.centerX(), rc.centerY() + 5 * dp, pText)
     }
@@ -263,7 +264,7 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
     }
 
     private fun small(c: Canvas, s: String, x: Float, y: Float, size: Float, col: Int, align: Paint.Align = Paint.Align.CENTER, spacing: Float = 0.05f, bold: Boolean = false) {
-        pText.textAlign = align; pText.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        pText.textAlign = align; pText.typeface = if (bold) AndroidFonts.bold else AndroidFonts.regular
         pText.textSize = size * dp; pText.letterSpacing = spacing; pText.color = col
         c.drawT(s, x, y, pText)
     }
@@ -571,7 +572,7 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
         pFill.style = Paint.Style.FILL; pFill.color = Color.argb(120, 0, 0, 0)
         c.drawRoundRect(RectF(12 * dp, 12 * dp, 230 * dp, 76 * dp), 10 * dp, 10 * dp, pFill)
         pFill.color = a; c.drawRoundRect(RectF(12 * dp, 12 * dp, 16 * dp, 76 * dp), 3 * dp, 3 * dp, pFill)
-        pText.textAlign = Paint.Align.LEFT; pText.letterSpacing = 0.15f; pText.typeface = Typeface.DEFAULT_BOLD
+        pText.textAlign = Paint.Align.LEFT; pText.letterSpacing = 0.15f; pText.typeface = AndroidFonts.bold
         pText.textSize = 12 * dp; pText.color = a; c.drawT("${T(d.label)} · ${T(d.name)}", 26 * dp, 32 * dp, pText)
         val n = net
         val status = when {

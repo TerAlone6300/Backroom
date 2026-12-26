@@ -14,7 +14,7 @@ import kotlin.system.exitProcess
 
 private fun txt(g2: Graphics2D, s0: String, x0: Int, y: Int, f: Font, col: Color, center: Boolean = true) {
     val s = T(s0)
-    g2.font = f
+    g2.font = Fonts.fit(f, s)
     val x = if (center) x0 - g2.fontMetrics.stringWidth(s) / 2 else x0
     g2.color = Color(0, 0, 0, 170); g2.drawString(s, x + 2, y + 2)
     g2.color = col; g2.drawString(s, x, y)
@@ -158,7 +158,7 @@ fun main(argv: Array<String>) {
                 g2.color = Color(col.red, col.green, col.blue, 190); g2.stroke = BasicStroke(2f); g2.drawRoundRect(rc.x, rc.y, rc.width, rc.height, 14, 14)
             }
             if (rc.contains(mpos)) { g2.color = Color(255, 255, 255, 36); g2.fillRoundRect(rc.x, rc.y, rc.width, rc.height, 14, 14) }
-            g2.font = spaced(Font("SansSerif", Font.BOLD, rc.height / 2), 0.2f)
+            g2.font = Fonts.fit(spaced(Fonts.sans(Font.BOLD, rc.height / 2), 0.2f), label)
             g2.color = if (primary) Color(30, 24, 6) else col
             g2.drawString(label, rc.x + (rc.width - g2.fontMetrics.stringWidth(label)) / 2, rc.y + rc.height * 2 / 3)
             hit(rc, f)
@@ -166,7 +166,7 @@ fun main(argv: Array<String>) {
 
         fun dim(g2: Graphics2D, a1: Int, a2: Int) { g2.paint = GradientPaint(0f, 0f, Color(0, 0, 0, a1), 0f, height.toFloat(), Color(0, 0, 0, a2)); g2.fillRect(0, 0, width, height) }
 
-        fun heading(g2: Graphics2D, s: String, col: Color, y: Double) = txt(g2, s, width / 2, (height * y).toInt(), Font("Serif", Font.BOLD, height / 9), col)
+        fun heading(g2: Graphics2D, s: String, col: Color, y: Double) = txt(g2, s, width / 2, (height * y).toInt(), Fonts.serif(Font.BOLD, height / 9), col)
 
         /** One level / save card: accent border, label, name and a second line. */
         fun card(g2: Graphics2D, rc: Rectangle, d: LevelDef, line2: String, line2Col: Color) {
@@ -176,23 +176,23 @@ fun main(argv: Array<String>) {
             g2.fillRoundRect(rc.x, rc.y, rc.width, rc.height, 14, 14)
             g2.stroke = BasicStroke(if (rc.contains(mpos)) 3f else 2f); g2.color = c; g2.drawRoundRect(rc.x, rc.y, rc.width, rc.height, 14, 14)
             val x0 = rc.x + 14
-            txt(g2, d.label, x0, rc.y + rc.height * 26 / 100, spaced(Font("SansSerif", Font.BOLD, height / 64), 0.25f), c, false)
-            txt(g2, d.name, x0, rc.y + rc.height * 56 / 100, Font("Serif", Font.BOLD, height / 34), Color.WHITE, false)
-            txt(g2, line2, x0, rc.y + rc.height - 9, spaced(Font("SansSerif", Font.BOLD, height / 70), 0.12f), line2Col, false)
+            txt(g2, d.label, x0, rc.y + rc.height * 26 / 100, spaced(Fonts.sans(Font.BOLD, height / 64), 0.25f), c, false)
+            txt(g2, d.name, x0, rc.y + rc.height * 56 / 100, Fonts.serif(Font.BOLD, height / 34), Color.WHITE, false)
+            txt(g2, line2, x0, rc.y + rc.height - 9, spaced(Fonts.sans(Font.BOLD, height / 70), 0.12f), line2Col, false)
         }
 
         fun drawMain(g2: Graphics2D) {
             val w = width; val hh = height; val cx = w / 2; val ac = Color(levelDef(0).accent)
             dim(g2, 210, 170)
             heading(g2, "menu.the_backrooms", ac, 0.17)
-            txt(g2, "menu.pocket_edition_multiplayer", cx, (hh * 0.23).toInt(), spaced(Font("SansSerif", Font.PLAIN, hh / 40), 0.3f), Color(220, 212, 185))
+            txt(g2, "menu.pocket_edition_multiplayer", cx, (hh * 0.23).toInt(), spaced(Fonts.sans(Font.PLAIN, hh / 40), 0.3f), Color(220, 212, 185))
             val bw = (w * 0.28).toInt(); val bh = hh / 12; val gap = hh / 50; var y = (hh * 0.32).toInt()
             btn(g2, Rectangle(cx - bw / 2, y, bw, bh), "menu.play", true, ac) { openSaves() }; y += bh + gap
             btn(g2, Rectangle(cx - bw / 2, y, bw, bh), "menu.multiplayer", false, ac) { levelsOpen = false; scr = Scr.MULTI }; y += bh + gap
             btn(g2, Rectangle(cx - bw / 2, y, bw, bh), "menu.options", false, ac) { openOptions(Scr.MAIN) }
             txt(g2, "menu.level_0_is_endless_and_empty_some", cx, (hh * 0.76).toInt(),
-                Font("SansSerif", Font.ITALIC, hh / 48), Color(210, 200, 170))
-            txt(g2, "menu.enter_play_arrow_on_the_left_edge", cx, hh - hh / 24, Font("SansSerif", Font.PLAIN, hh / 56), Color(200, 195, 160))
+                Fonts.sans(Font.ITALIC, hh / 48), Color(210, 200, 170))
+            txt(g2, "menu.enter_play_arrow_on_the_left_edge", cx, hh - hh / 24, Fonts.sans(Font.PLAIN, hh / 56), Color(200, 195, 160))
             drawLevels(g2)
         }
 
@@ -208,8 +208,8 @@ fun main(argv: Array<String>) {
                 g2.color = Color(244, 228, 130, 120); g2.fillRect(left + pw - 2, 0, 2, hh)
                 hit(body) {}
                 val ul = LEVELS.filter { Progress.has(it.id) }
-                txt(g2, "menu.unlocked_levels", left + 16, 32, spaced(Font("SansSerif", Font.BOLD, max(12, hh / 44)), 0.25f), ac, false)
-                txt(g2, "${ul.size} / ${LEVELS.size}  ·  ${T("menu.click_to_play")}", left + 16, 52, Font("SansSerif", Font.PLAIN, max(10, hh / 60)), Color(160, 155, 130), false)
+                txt(g2, "menu.unlocked_levels", left + 16, 32, spaced(Fonts.sans(Font.BOLD, max(12, hh / 44)), 0.25f), ac, false)
+                txt(g2, "${ul.size} / ${LEVELS.size}  ·  ${T("menu.click_to_play")}", left + 16, 52, Fonts.sans(Font.PLAIN, max(10, hh / 60)), Color(160, 155, 130), false)
                 val lt = 66; val list = Rectangle(left, lt, pw - 2, hh - lt - 8); val rh = 64; val gp = 8
                 scrollY = scrollY.coerceIn(0, max(0, ul.size * (rh + gp) - list.height))
                 val oldClip = g2.clip; g2.clip = list
@@ -245,7 +245,7 @@ fun main(argv: Array<String>) {
             btn(g2, Rectangle(lx, y, lw, rhNew), "menu.new_game", true, ac) {}; hits.removeAt(hits.size - 1)
             hitClip(Rectangle(lx, y, lw, rhNew), list) { openPicker(0, "", Scr.SAVES) }
             y += rhNew + gp
-            if (saves.isEmpty()) txt(g2, "menu.no_saves_yet_desktop", cx, y + hh / 24, Font("SansSerif", Font.ITALIC, hh / 44), Color(170, 165, 140))
+            if (saves.isEmpty()) txt(g2, "menu.no_saves_yet_desktop", cx, y + hh / 24, Fonts.sans(Font.ITALIC, hh / 44), Color(170, 165, 140))
             for (s in saves) {
                 val d = levelDef(s.level); val rc = Rectangle(lx, y, lw, rh)
                 if (rc.y + rc.height >= list.y && rc.y <= list.y + list.height) {
@@ -270,7 +270,7 @@ fun main(argv: Array<String>) {
             val w = width; val hh = height; val cx = w / 2; val ac = Color(levelDef(0).accent)
             dim(g2, 225, 200)
             heading(g2, "menu.multiplayer", ac, 0.17)
-            txt(g2, "menu.type_the_server_address_host_or_host", cx, (hh * 0.33).toInt(), Font("SansSerif", Font.PLAIN, hh / 40), Color(220, 212, 185))
+            txt(g2, "menu.type_the_server_address_host_or_host", cx, (hh * 0.33).toInt(), Fonts.sans(Font.PLAIN, hh / 40), Color(220, 212, 185))
             val bh = hh / 13; val iw = (w * 0.30).toInt(); val bw = (w * 0.16).toInt(); val by = (hh * 0.40).toInt()
             val bx = (w - (iw + 16 + bw)) / 2
             g2.color = Color(0, 0, 0, 170); g2.fillRoundRect(bx, by, iw, bh, 14, 14)
@@ -287,8 +287,8 @@ fun main(argv: Array<String>) {
         /** Labelled slider; returns its touch rectangle. ticks = (position 0..1, label, highlighted). */
         fun slider(g2: Graphics2D, title: String, value: String, tl: Int, tr: Int, yTitle: Int, yTrack: Int, frac: Double, ticks: List<Triple<Double, String, Boolean>>): Rectangle {
             val hh = height; val ac = Color(levelDef(0).accent)
-            txt(g2, title, tl, yTitle, spaced(Font("SansSerif", Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
-            val vf = Font("SansSerif", Font.BOLD, hh / 36)
+            txt(g2, title, tl, yTitle, spaced(Fonts.sans(Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
+            val vf = Fonts.sans(Font.BOLD, hh / 36)
             txt(g2, value, tr - g2.getFontMetrics(vf).stringWidth(value), yTitle, vf, Color.WHITE, false)
             g2.color = Color(255, 255, 255, 110); g2.fillRoundRect(tl, yTrack - 2, tr - tl, 4, 4, 4)
             val kx = tl + ((tr - tl) * frac).toInt()
@@ -296,7 +296,7 @@ fun main(argv: Array<String>) {
             for ((f, nm, on) in ticks) {
                 val x = tl + ((tr - tl) * f).toInt()
                 g2.color = Color(255, 255, 255, 160); g2.fillRect(x - 1, yTrack - 8, 2, 16)
-                txt(g2, nm, x, yTrack + hh / 18, Font("SansSerif", if (on) Font.BOLD else Font.PLAIN, hh / 50), if (on) ac else Color(190, 185, 160))
+                txt(g2, nm, x, yTrack + hh / 18, Fonts.sans(if (on) Font.BOLD else Font.PLAIN, hh / 50), if (on) ac else Color(190, 185, 160))
             }
             g2.color = Color.WHITE; g2.fillOval(kx - 11, yTrack - 11, 22, 22)
             g2.stroke = BasicStroke(3f); g2.color = ac; g2.drawOval(kx - 11, yTrack - 11, 22, 22)
@@ -307,15 +307,15 @@ fun main(argv: Array<String>) {
             val w = width; val hh = height; val cx = w / 2; val ac = Color(levelDef(0).accent)
             dim(g2, 225, 200)
             heading(g2, "menu.difficulty", ac, 0.15)
-            txt(g2, "menu.difficulty_chosen_desktop", cx, (hh * 0.215).toInt(), Font("SansSerif", Font.ITALIC, hh / 46), Color(200, 195, 160))
+            txt(g2, "menu.difficulty_chosen_desktop", cx, (hh * 0.215).toInt(), Fonts.sans(Font.ITALIC, hh / 46), Color(200, 195, 160))
             val cols = arrayOf(Color(150, 200, 150), ac, Color(240, 160, 80), Color(235, 70, 55), Color(110, 210, 200), Color(200, 30, 30))
             val cw = (w * 0.38).toInt(); val ch = hh / 7; val gx = (w * 0.04).toInt(); val x0 = cx - cw - gx / 2
             for (i in DIFFS.indices) {
                 val rc = Rectangle(x0 + (i % 2) * (cw + gx), (hh * 0.27).toInt() + (i / 2) * (ch + hh / 60), cw, ch)
                 g2.color = Color(0, 0, 0, 185); g2.fillRoundRect(rc.x, rc.y, rc.width, rc.height, 16, 16)
                 g2.stroke = BasicStroke(if (rc.contains(mpos)) 3.5f else 2f); g2.color = cols[i]; g2.drawRoundRect(rc.x, rc.y, rc.width, rc.height, 16, 16)
-                txt(g2, "${i + 1}   ${T(DIFFS[i].name).uppercase()}", rc.x + 16, rc.y + ch * 40 / 100, spaced(Font("SansSerif", Font.BOLD, hh / 28), 0.12f), cols[i], false)
-                txt(g2, DIFFS[i].blurb, rc.x + 16, rc.y + ch * 78 / 100, Font("SansSerif", Font.PLAIN, hh / 50), Color(215, 208, 180), false)
+                txt(g2, "${i + 1}   ${T(DIFFS[i].name).uppercase()}", rc.x + 16, rc.y + ch * 40 / 100, spaced(Fonts.sans(Font.BOLD, hh / 28), 0.12f), cols[i], false)
+                txt(g2, DIFFS[i].blurb, rc.x + 16, rc.y + ch * 78 / 100, Fonts.sans(Font.PLAIN, hh / 50), Color(215, 208, 180), false)
                 hit(rc) { pickDifficulty(i) }
             }
             val bb = hh / 14
@@ -349,7 +349,7 @@ fun main(argv: Array<String>) {
             val bh = hh / 12; val bw = bh * 2
             fun row(y: Int, key: String, v: Double, set: (Double) -> Unit) {
                 btn(g2, Rectangle(cx - 300, y, bw, bh), "\u2212", false, ac) { set(v - 0.1); Store.saveProfile() }
-                txt(g2, "${T(key)}  ·  ${if (v <= 0.0) T("options.off") else "${Math.round(v * 100)}%"}", cx, y + bh * 2 / 3, spaced(Font("SansSerif", Font.BOLD, hh / 30), 0.2f), Color(235, 228, 195))
+                txt(g2, "${T(key)}  ·  ${if (v <= 0.0) T("options.off") else "${Math.round(v * 100)}%"}", cx, y + bh * 2 / 3, spaced(Fonts.sans(Font.BOLD, hh / 30), 0.2f), Color(235, 228, 195))
                 btn(g2, Rectangle(cx + 300 - bw, y, bw, bh), "+", true, ac) { set(v + 0.1); Store.saveProfile() }
             }
             row((hh * 0.34).toInt(), "options.music", Settings.musicVol) { Settings.putMusicVol(it) }
@@ -369,16 +369,16 @@ fun main(argv: Array<String>) {
                 Settings.PRESETS.map { (f, nm) -> Triple(Settings.frac(f), "${T(nm)} ($f)", Settings.fov == f) })
             fogR = slider(g2, "menu.fog", Settings.fogName(), tl, tr, (hh * 0.56).toInt(), (hh * 0.64).toInt(), Settings.fog / 100.0,
                 Settings.FOG_PRESETS.map { (f, nm) -> Triple(f / 100.0, nm, Settings.fog == f) })
-            txt(g2, "${T("menu.frame_size")}  ·  ${Settings.frameH}p", tl, (hh * 0.52).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
+            txt(g2, "${T("menu.frame_size")}  ·  ${Settings.frameH}p", tl, (hh * 0.52).toInt(), spaced(Fonts.sans(Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
             run { val fw = (tr - tl - 4 * 6) / 5; var fx = tl
                 for (f in Settings.FRAME_HEIGHTS) { btn(g2, Rectangle(fx, (hh * 0.535).toInt(), fw, hh / 18), "${f}p", Settings.frameH == f, ac) { Settings.putFrame(f); Store.saveProfile() }; fx += fw + 6 } }
-            txt(g2, "${T("options.vsync")}  ·  ${T(if (Settings.vsync) "options.on" else "options.off")}", tl, (hh * 0.62).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
+            txt(g2, "${T("options.vsync")}  ·  ${T(if (Settings.vsync) "options.on" else "options.off")}", tl, (hh * 0.62).toInt(), spaced(Fonts.sans(Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
             run {
                 val bw = (tr - tl - 6) / 2
                 btn(g2, Rectangle(tl, (hh * 0.635).toInt(), bw, hh / 18), "options.on", Settings.vsync, ac) { Settings.putVsync(true); Store.saveProfile() }
                 btn(g2, Rectangle(tl + bw + 6, (hh * 0.635).toInt(), bw, hh / 18), "options.off", !Settings.vsync, ac) { Settings.putVsync(false); Store.saveProfile() }
             }
-            txt(g2, "${T("options.quality")}  ·  ${T(Settings.QUALITY_NAMES[Settings.quality]).uppercase()}", tl, (hh * 0.70).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
+            txt(g2, "${T("options.quality")}  ·  ${T(Settings.QUALITY_NAMES[Settings.quality]).uppercase()}", tl, (hh * 0.70).toInt(), spaced(Fonts.sans(Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
             run {
                 val qn = Settings.QUALITY_NAMES.size
                 val qw = (tr - tl - (qn - 1) * 6) / qn; var qx = tl
@@ -389,7 +389,7 @@ fun main(argv: Array<String>) {
                     qx += qw + 6
                 }
             }
-            txt(g2, "${T("options.fps_limit")}  ·  ${Settings.fpsLimitName()}", tl, (hh * 0.78).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
+            txt(g2, "${T("options.fps_limit")}  ·  ${Settings.fpsLimitName()}", tl, (hh * 0.78).toInt(), spaced(Fonts.sans(Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
             run {
                 val caps = listOf(30, 60, 90, 120, 144, 240, 0)
                 val cw = (tr - tl - (caps.size - 1) * 4) / caps.size; var cx0 = tl
@@ -402,16 +402,16 @@ fun main(argv: Array<String>) {
             if (playing) { // the difficulty belongs to the game being played (chosen when it was started)
             // difficulty
             val dl = (w * 0.64).toInt(); val dw = (w * 0.28).toInt(); val bh = hh / 18; val gp = hh / 100; var y = (hh * 0.34).toInt()
-            txt(g2, "menu.difficulty_this_game", dl, (hh * 0.30).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
+            txt(g2, "menu.difficulty_this_game", dl, (hh * 0.30).toInt(), spaced(Fonts.sans(Font.BOLD, hh / 44), 0.25f), Color(220, 212, 185), false)
             val cols = arrayOf(Color(150, 200, 150), ac, Color(240, 160, 80), Color(235, 70, 55), Color(110, 210, 200), Color(200, 30, 30))
             for (i in DIFFS.indices) {
                 val lock = playing && (g.hardcoreRun || DIFFS[i].hardcore) // a run in progress keeps its difficulty; Hardcore cannot be switched on mid-run
                 if (lock) { btn(g2, Rectangle(dl, y, dw, bh), T(DIFFS[i].name).uppercase(), Settings.diff == i, Color(100, 100, 100)) {}; hits.removeAt(hits.size - 1) } else btn(g2, Rectangle(dl, y, dw, bh), T(DIFFS[i].name).uppercase(), Settings.diff == i, cols[i]) { Settings.putDiff(i); Store.saveProfile() }
                 y += bh + gp
             }
-            txt(g2, if (playing && g.hardcoreRun) "menu.hardcore_run_difficulty_is_locked" else DIFFS[Settings.diff].blurb, dl, y + hh / 30, Font("SansSerif", Font.ITALIC, hh / 50), Color(200, 195, 160), false)
+            txt(g2, if (playing && g.hardcoreRun) "menu.hardcore_run_difficulty_is_locked" else DIFFS[Settings.diff].blurb, dl, y + hh / 30, Fonts.sans(Font.ITALIC, hh / 50), Color(200, 195, 160), false)
             }
-            txt(g2, "menu.drag_the_sliders_left_right_fine_tune", cx, hh - hh / 9, Font("SansSerif", Font.ITALIC, hh / 56), Color(170, 165, 140))
+            txt(g2, "menu.drag_the_sliders_left_right_fine_tune", cx, hh - hh / 9, Fonts.sans(Font.ITALIC, hh / 56), Color(170, 165, 140))
             val bb = hh / 14
             btn(g2, Rectangle(cx - 345, hh - bb - hh / 40, 190, bb), "menu.sound", false, ac) { soundOpen = true }
             btn(g2, Rectangle(cx - 145, hh - bb - hh / 40, 160, bb), "menu.back", false, ac) { closeOptions() }
@@ -422,7 +422,7 @@ fun main(argv: Array<String>) {
             val w = width; val hh = height; val cx = w / 2; val d = levelDef(g.level); val ac = Color(d.accent)
             dim(g2, 190, 190)
             heading(g2, "menu.paused", ac, 0.21)
-            txt(g2, "${T(d.label)}  ·  ${T(d.name)}", cx, (hh * 0.28).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 40), 0.2f), Color(220, 212, 185))
+            txt(g2, "${T(d.label)}  ·  ${T(d.name)}", cx, (hh * 0.28).toInt(), spaced(Fonts.sans(Font.BOLD, hh / 40), 0.2f), Color(220, 212, 185))
             val bw = (w * 0.28).toInt(); val bh = hh / 12; val gap = hh / 50; var y = (hh * 0.35).toInt()
             btn(g2, Rectangle(cx - bw / 2, y, bw, bh), "menu.resume", true, ac) { resume() }; y += bh + gap
             btn(g2, Rectangle(cx - bw / 2, y, bw, bh), "menu.options", false, ac) { openOptions(Scr.PAUSE) }; y += bh + gap
@@ -439,58 +439,58 @@ fun main(argv: Array<String>) {
             }
             g2.color = Color(0, 0, 0, 120); g2.fillRoundRect(14, 14, sz * 19, sz * 4 + 18, 12, 12)
             g2.color = ac; g2.fillRoundRect(14, 14, 5, sz * 4 + 18, 4, 4)
-            txt(g2, "${T(d.label)}  ·  ${T(d.name)}", 30, 14 + sz + 6, spaced(Font("SansSerif", Font.BOLD, sz), 0.2f), ac, false)
-            txt(g2, status, 30, 14 + 2 * sz + 10, Font("SansSerif", Font.PLAIN, sz - 1), Color(225, 215, 180), false)
-            txt(g2, "${fps.toInt()} FPS" + Settings.modeTag(), 30, 14 + 3 * sz + 14, Font("SansSerif", Font.PLAIN, sz - 3), Color(160, 155, 130), false)
+            txt(g2, "${T(d.label)}  ·  ${T(d.name)}", 30, 14 + sz + 6, spaced(Fonts.sans(Font.BOLD, sz), 0.2f), ac, false)
+            txt(g2, status, 30, 14 + 2 * sz + 10, Fonts.sans(Font.PLAIN, sz - 1), Color(225, 215, 180), false)
+            txt(g2, "${fps.toInt()} FPS" + Settings.modeTag(), 30, 14 + 3 * sz + 14, Fonts.sans(Font.PLAIN, sz - 3), Color(160, 155, 130), false)
 
             // food bar (blinks red when low) and supplies
             if (!Settings.explore) { // Explore has no hunger
             val fy = 14 + sz * 4 + 26; val low = g.hunger < 0.2
             g2.color = Color(0, 0, 0, 120); g2.fillRoundRect(14, fy, sz * 19, sz * 2 + 12, 10, 10)
-            txt(g2, "menu.food", 26, fy + sz + 1, spaced(Font("SansSerif", Font.BOLD, max(9, sz - 3)), 0.2f), Color(225, 215, 180), false)
+            txt(g2, "menu.food", 26, fy + sz + 1, spaced(Fonts.sans(Font.BOLD, max(9, sz - 3)), 0.2f), Color(225, 215, 180), false)
             val bx0 = 26 + sz * 4; val bw0 = sz * 19 - (bx0 - 14) - 12
             g2.color = Color(255, 255, 255, 110); g2.fillRect(bx0, fy + sz / 2 + 1, bw0, 7)
             g2.color = if (low && (System.currentTimeMillis() / 300) % 2 == 0L) Color(235, 70, 55) else if (low) Color(210, 90, 60) else Color(240, 170, 70)
             g2.fillRect(bx0, fy + sz / 2 + 1, (bw0 * g.hunger).toInt(), 7)
-            txt(g2, "E  ${T("menu.ration")} ×${g.rations}     Q  ${T("menu.almond_water")} ×${g.water}", 26, fy + sz * 2 + 4, Font("SansSerif", Font.PLAIN, max(9, sz - 3)), Color(240, 200, 120), false)
+            txt(g2, "E  ${T("menu.ration")} ×${g.rations}     Q  ${T("menu.almond_water")} ×${g.water}", 26, fy + sz * 2 + 4, Fonts.sans(Font.PLAIN, max(9, sz - 3)), Color(240, 200, 120), false)
             }
-            if (g.noticeT > 0) txt(g2, g.notice, w / 2, (hh * 0.74).toInt(), spaced(Font("SansSerif", Font.BOLD, hh / 38), 0.08f), Color(255, 236, 180, (min(1.0, g.noticeT) * 255).toInt()))
+            if (g.noticeT > 0) txt(g2, g.notice, w / 2, (hh * 0.74).toInt(), spaced(Fonts.sans(Font.BOLD, hh / 38), 0.08f), Color(255, 236, 180, (min(1.0, g.noticeT) * 255).toInt()))
 
             g2.color = Color(255, 255, 255, 120); g2.fillOval(w / 2 - 2, hh / 2 - 2, 4, 4) // crosshair dot
-            txt(g2, "menu.esc_options", w / 2, 14 + sz, spaced(Font("SansSerif", Font.BOLD, max(9, sz - 4)), 0.2f), Color(255, 255, 255, 110)) // small pause hint, top-centre
+            txt(g2, "menu.esc_options", w / 2, 14 + sz, spaced(Fonts.sans(Font.BOLD, max(9, sz - 4)), 0.2f), Color(255, 255, 255, 110)) // small pause hint, top-centre
 
             if (g.levelT < 4.5) { // level title card
                 val al = min(1.0, min(g.levelT / 0.8, (4.5 - g.levelT) / 1.0)).coerceIn(0.0, 1.0)
                 val c1 = Color(ac.red, ac.green, ac.blue, (al * 255).toInt())
-                txt(g2, g.arrival, w / 2, (hh * 0.30).toInt(), spaced(Font("SansSerif", Font.PLAIN, hh / 42), 0.3f), Color(220, 215, 195, (al * 255).toInt()))
-                txt(g2, "${d.label}", w / 2, (hh * 0.40).toInt(), spaced(Font("Serif", Font.BOLD, hh / 12), 0.3f), c1)
+                txt(g2, g.arrival, w / 2, (hh * 0.30).toInt(), spaced(Fonts.sans(Font.PLAIN, hh / 42), 0.3f), Color(220, 215, 195, (al * 255).toInt()))
+                txt(g2, "${d.label}", w / 2, (hh * 0.40).toInt(), spaced(Fonts.serif(Font.BOLD, hh / 12), 0.3f), c1)
                 g2.color = Color(ac.red, ac.green, ac.blue, (al * 160).toInt()); g2.fillRect(w / 2 - w / 12, (hh * 0.43).toInt(), w / 6, 2)
-                txt(g2, d.name, w / 2, (hh * 0.50).toInt(), spaced(Font("SansSerif", Font.PLAIN, hh / 26), 0.4f), Color(240, 235, 215, (al * 255).toInt()))
-                txt(g2, d.blurb, w / 2, (hh * 0.57).toInt(), Font("SansSerif", Font.ITALIC, hh / 40), Color(215, 208, 185, (al * 255).toInt()))
+                txt(g2, d.name, w / 2, (hh * 0.50).toInt(), spaced(Fonts.sans(Font.PLAIN, hh / 26), 0.4f), Color(240, 235, 215, (al * 255).toInt()))
+                txt(g2, d.blurb, w / 2, (hh * 0.57).toInt(), Fonts.sans(Font.ITALIC, hh / 40), Color(215, 208, 185, (al * 255).toInt()))
             }
             if (g.manilaT in 0.01..4.5) {
                 val al = min(1.0, min(g.manilaT / 0.6, (4.5 - g.manilaT) / 1.0)).coerceIn(0.0, 1.0)
-                txt(g2, "menu.the_manila_room", w / 2, (hh * 0.24).toInt(), spaced(Font("Serif", Font.BOLD, hh / 20), 0.3f), Color(232, 206, 150, (al * 255).toInt()))
-                txt(g2, "menu.isolation_lifted_desktop", w / 2, (hh * 0.29).toInt(), Font("SansSerif", Font.PLAIN, hh / 40), Color(235, 225, 200, (al * 255).toInt()))
+                txt(g2, "menu.the_manila_room", w / 2, (hh * 0.24).toInt(), spaced(Fonts.serif(Font.BOLD, hh / 20), 0.3f), Color(232, 206, 150, (al * 255).toInt()))
+                txt(g2, "menu.isolation_lifted_desktop", w / 2, (hh * 0.29).toInt(), Fonts.sans(Font.PLAIN, hh / 40), Color(235, 225, 200, (al * 255).toInt()))
             }
-            if (g.manilaNear > 0.05) txt(g2, "menu.the_air_smells_of_old_paper", w / 2, hh - 70, Font("SansSerif", Font.ITALIC, hh / 36), Color(232, 206, 150, (g.manilaNear * 220).toInt()))
+            if (g.manilaNear > 0.05) txt(g2, "menu.the_air_smells_of_old_paper", w / 2, hh - 70, Fonts.sans(Font.ITALIC, hh / 36), Color(232, 206, 150, (g.manilaNear * 220).toInt()))
             if (g.noclip > 0.03) {
                 val bw0 = w / 6
                 g2.color = Color(0, 0, 0, 140); g2.fillRect(w / 2 - bw0 / 2, hh / 2 + 28, bw0, 6)
                 g2.color = Color(120, 230, 255, 230); g2.fillRect(w / 2 - bw0 / 2, hh / 2 + 28, (bw0 * g.noclip).toInt(), 6)
                 txt(g2, if ((System.currentTimeMillis() / 90) % 3 == 0L) "menu.n0cl1pp1ng" else "menu.noclipping", w / 2, hh / 2 + 60,
-                    spaced(Font("SansSerif", Font.BOLD, hh / 36), 0.3f), Color(150, 235, 255))
+                    spaced(Fonts.sans(Font.BOLD, hh / 36), 0.3f), Color(150, 235, 255))
             }
             if (g.dead) {
                 g2.color = Color(120, 0, 0, min(170, (g.deadT * 130).toInt())); g2.fillRect(0, 0, w, hh)
                 if (g.deadT > 0.6) {
-                    txt(g2, g.deathMsg, w / 2, (hh * 0.48).toInt(), Font("Serif", Font.BOLD, hh / 10), Color(235, 70, 55))
-                    txt(g2, "menu.respawning", w / 2, (hh * 0.57).toInt(), Font("SansSerif", Font.PLAIN, hh / 32), Color(230, 200, 190))
+                    txt(g2, g.deathMsg, w / 2, (hh * 0.48).toInt(), Fonts.serif(Font.BOLD, hh / 10), Color(235, 70, 55))
+                    txt(g2, "menu.respawning", w / 2, (hh * 0.57).toInt(), Fonts.sans(Font.PLAIN, hh / 32), Color(230, 200, 190))
                 }
             }
             if (playT in 0.0..9.0 && g.levelT > 4.5) {
                 val al = ((9 - playT) / 2).coerceIn(0.0, 1.0)
-                txt(g2, "menu.mouse_look_wasd_move_shimmering_walls", w / 2, hh - 36, Font("SansSerif", Font.PLAIN, sz), Color(235, 225, 180, (al * 255).toInt()))
+                txt(g2, "menu.mouse_look_wasd_move_shimmering_walls", w / 2, hh - 36, Fonts.sans(Font.PLAIN, sz), Color(235, 225, 180, (al * 255).toInt()))
             }
         }
     }

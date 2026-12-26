@@ -346,6 +346,16 @@ Android platform APIs, Java standard libraries, and native system interfaces are
 
 Each build tool retains its own license and copyright notices.
 
+Fonts
+
+The game ships its own fonts, in "app/src/main/assets/fonts", so that every language is drawn in the same typeface:
+
+Font| Files| License| Copyright
+Noto Sans| NotoSans-Regular.ttf, NotoSans-Bold.ttf, NotoSans-Italic.ttf| SIL Open Font License 1.1| Copyright 2010, 2012-2020 Google Inc.; 2015-2020 Google LLC
+Noto Serif| NotoSerif-Bold.ttf| SIL Open Font License 1.1| Copyright 2010, 2012-2020 Google Inc.; 2015-2020 Google LLC
+
+The fonts are unchanged. The license text is in "app/src/main/assets/fonts/OFL.txt" and travels with the fonts into the JAR and the APK.
+
 Libraries bundled in the desktop JAR
 
 Java cannot read Ogg Vorbis sound files by itself, so the build adds a decoder to the desktop JAR:
