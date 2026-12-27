@@ -5,6 +5,8 @@ package com.backrooms.game
 // top-centre = pause / options, top-right corner = toggle minimap.
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
+import android.provider.OpenableColumns
 import android.graphics.*
 import android.os.Build
 import android.os.Bundle
@@ -24,6 +26,7 @@ class MainActivity : Activity() {
         I18n.reader = { path -> runCatching { assets.open(path) }.getOrNull() } // the language files, before the saved language is read
         AndroidFonts.init(this)
         sound = AndroidSound(this); Sound.backend = sound
+        SkinLibrary.init(listOfNotNull(getExternalFilesDir("skins"), File(filesDir, "backrooms/skins"))) // external skin files: .png, .brpack, .mcpack
         Store.init(File(filesDir, "backrooms"))
         updates = UpdateHelper(this); updates.loadVersion()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -46,9 +49,15 @@ class MainActivity : Activity() {
     }
 
     override fun onBackPressed() { if (view?.back() != true) super.onBackPressed() }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == GameView.REQ_SKIN && resultCode == RESULT_OK && data != null) view?.importSkins(data)
+    }
 }
 
 class GameView(private val act: Activity, private val gpu: GpuFrameView) : SurfaceView(act), SurfaceHolder.Callback, Runnable {
+    companion object { const val REQ_SKIN = 4711 } // file picker request code (skin import)
     private var r = Renderer(Settings.frameW, Settings.frameH).also { bindAssets(it) }  // replaced (on the render thread) when the frame size changes
     private var px = IntArray(r.W * r.H)
     private var bmp = Bitmap.createBitmap(r.W, r.H, Bitmap.Config.ARGB_8888)
@@ -125,6 +134,43 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
     private fun openPicker(lv: Int, addr: String, from: Scr) { pendLv = lv; pendAddr = addr; pickBack = from; levelsOpen = false; scr = Scr.DIFFICULTY }
 
     private fun openSaves() { saves = Store.list(); scrollY = 0f; levelsOpen = false; scr = Scr.SAVES }
+
+    // Dressing Room: pick a skin from the built-in default and the external files (.png, .brpack / .mcpack skin packs)
+    private var drBack = Scr.MAIN; @Volatile private var drMsg = ""
+    private fun openDressing(from: Scr) { SkinLibrary.reload(); drBack = from; drMsg = ""; scrollY = 0f; levelsOpen = false; scr = Scr.DRESSING }
+
+    private fun pickSkinFiles() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        try { act.startActivityForResult(i, REQ_SKIN) } catch (_: Exception) { drMsg = "dressing.no_file_picker" }
+    }
+
+    /** The file picker returned: copy the chosen .png / .brpack / .mcpack files into the skins folder. */
+    fun importSkins(data: Intent) {
+        val uris = ArrayList<android.net.Uri>()
+        data.data?.let { uris.add(it) }
+        data.clipData?.let { cd -> for (k in 0 until cd.itemCount) uris.add(cd.getItemAt(k).uri) }
+        Thread {
+            var last: ImportResult? = null
+            for (u in uris) runCatching {
+                val name = act.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cu -> if (cu.moveToFirst()) cu.getString(0) else null } ?: "skin.png"
+                act.contentResolver.openInputStream(u)?.use { SkinLibrary.import(name, it)?.let { r -> last = r } }
+            }
+            val r = last
+            drMsg = if (r == null) "dressing.nothing_imported" else if (r.kind == "pack") Tf("dressing.imported_pack", r.label, r.skins) else Tf("dressing.external_skin", r.label)
+        }.start()
+    }
+
+    private val pvPaint = Paint()
+    private var pvBmp: Bitmap? = null; private var pvPx = IntArray(0)
+    /** Rotating preview of a skin (default: the selected one) inside [rc]; transparent around the figure. */
+    private fun drawSkinPreview(c: Canvas, rc: RectF, e: SkinEntry = SkinLibrary.selected()) {
+        val ph = min(rc.height().toInt(), 240).coerceAtLeast(8); val pw = max(8, (rc.width() * ph / rc.height()).toInt())
+        if (pvPx.size != pw * ph) pvPx = IntArray(pw * ph)
+        var b = pvBmp; if (b == null || b.width != pw || b.height != ph) { b = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888); pvBmp = b }
+        SkinPreview.render(e.texture, pw, ph, System.nanoTime() / 1e9, pvPx)
+        b.setPixels(pvPx, 0, pw, 0, 0, pw, ph)
+        c.drawBitmap(b, null, rc, pvPaint)
+    }
     private fun openOptions(from: Scr) { optBack = from; optPage = 0; levelsOpen = false; scr = Scr.OPTIONS }
     private fun closeOptions() { Store.saveProfile(); scr = optBack }
     private fun setRenderer(k: Int) { Settings.renderer = k; Store.saveProfile(); gpu.post { gpu.visibility = if (k == R_CANVAS) View.GONE else View.VISIBLE } }
@@ -148,6 +194,7 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
             Scr.PAUSE -> scr = Scr.GAME
             Scr.OPTIONS -> if (optPage != 0) optPage = 0 else closeOptions()
             Scr.SAVES, Scr.MULTI -> scr = Scr.MAIN
+            Scr.DRESSING -> scr = drBack
             Scr.DIFFICULTY -> scr = pickBack
             Scr.MAIN -> if (levelsOpen) levelsOpen = false else return false
         }
@@ -286,10 +333,15 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
         dim(c, 210, 170)
         heading(c, "menu.the_backrooms", a, h * 0.19f)
         small(c, "menu.pocket_edition_multiplayer", w / 2, h * 0.26f, 11f, Color.rgb(220, 212, 185), spacing = 0.3f, bold = true)
-        val bw = min(w * 0.34f, 300 * dp); val bh = 42 * dp; val gap = 10 * dp; var y = h * 0.33f
+        val bw = min(w * 0.34f, 300 * dp); val bh = 38 * dp; val gap = 8 * dp; var y = h * 0.32f
         btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "menu.play", true, a) { openSaves() }; y += bh + gap
         btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "menu.multiplayer", false, a) { levelsOpen = false; askIp() }; y += bh + gap
-        btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "menu.options", false, a) { openOptions(Scr.MAIN) }
+        btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "menu.options", false, a) { openOptions(Scr.MAIN) }; y += bh + gap
+        val dr = RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh)
+        btn(c, dr, "", false, a) { openDressing(Scr.MAIN) }
+        small(c, "dressing.title", dr.left + bh + 14 * dp, dr.top + bh * 0.46f, 10.5f, a, Paint.Align.LEFT, 0.2f, true)
+        small(c, SkinLibrary.selected().name, dr.left + bh + 14 * dp, dr.top + bh * 0.82f, 8.5f, Color.rgb(220, 212, 185), Paint.Align.LEFT)
+        drawSkinPreview(c, RectF(dr.left + 6 * dp, dr.top - bh / 2, dr.left + 6 * dp + bh * 0.75f + 10 * dp, dr.bottom - 2 * dp)) // shows the skin you wear, popping out above the button
         small(c, "menu.level_0_is_endless_and_empty_some", w / 2, h * 0.86f, 11f, Color.rgb(210, 200, 170))
         small(c, "menu.left_move_right_look_around_run_button", w / 2, h - 14 * dp, 10f, Color.rgb(200, 195, 160))
         drawLevels(c)
@@ -539,10 +591,59 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
         dim(c, 190, 190)
         heading(c, "menu.paused", a, h * 0.21f)
         small(c, "${T(d.label)}  ·  ${T(d.name)}", w / 2, h * 0.28f, 11f, Color.rgb(220, 212, 185), spacing = 0.2f, bold = true)
-        val bw = min(w * 0.34f, 300 * dp); val bh = 42 * dp; val gap = 10 * dp; var y = h * 0.35f
-        btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "menu.resume", true, a) { scr = Scr.GAME }; y += bh + gap
-        btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "menu.options", false, a) { openOptions(Scr.PAUSE) }; y += bh + gap
-        btn(c, RectF(w / 2 - bw / 2, y, w / 2 + bw / 2, y + bh), "menu.save_quit", false, Color.rgb(235, 110, 90)) { saveAndQuit() }
+        val bw = min(w * 0.34f, 300 * dp); val bh = 42 * dp; val gap = 10 * dp; val top = h * 0.35f
+        val lx = max(w * 0.08f, 16 * dp); val rx = w - lx - bw   // buttons on the left, skin preview + DR on the right
+        var y = top
+        btn(c, RectF(lx, y, lx + bw, y + bh), "menu.resume", true, a) { scr = Scr.GAME }; y += bh + gap
+        btn(c, RectF(lx, y, lx + bw, y + bh), "menu.options", false, a) { openOptions(Scr.PAUSE) }; y += bh + gap
+        btn(c, RectF(lx, y, lx + bw, y + bh), "menu.save_quit", false, Color.rgb(235, 110, 90)) { saveAndQuit() }
+        val pv = RectF(rx, top, rx + bw, top + 2 * bh + gap)
+        pFill.style = Paint.Style.FILL; pFill.color = Color.argb(150, 0, 0, 0); c.drawRoundRect(pv, 16 * dp, 16 * dp, pFill)
+        pFill.style = Paint.Style.STROKE; pFill.strokeWidth = 2 * dp; pFill.color = acc(d, 120); c.drawRoundRect(pv, 16 * dp, 16 * dp, pFill)
+        val ph = pv.height() * 1.35f - 18 * dp   // the figure pops up above the panel
+        drawSkinPreview(c, RectF(pv.centerX() - ph * 0.3f, pv.top - pv.height() * 0.45f, pv.centerX() + ph * 0.3f, pv.top - pv.height() * 0.45f + ph))
+        small(c, SkinLibrary.selected().name, pv.centerX(), pv.bottom - 7 * dp, 9f, Color.rgb(220, 212, 185), spacing = 0.12f, bold = true)
+        btn(c, RectF(rx, top + 2 * (bh + gap), rx + bw, top + 2 * (bh + gap) + bh), "dressing.title", false, a) { openDressing(Scr.PAUSE) }
+    }
+
+    private fun drawDressing(c: Canvas) {
+        val w = c.width.toFloat(); val h = c.height.toFloat(); val a = acc(levelDef(0))
+        dim(c, 210, 190)
+        heading(c, "dressing.title", a, h * 0.17f)
+        val list = RectF(w * 0.05f, h * 0.26f, w * 0.55f, h - 26 * dp)
+        val rh = 46 * dp; val gp = 6 * dp; val hdr = 22 * dp; val rows = SkinLibrary.rows(); val sel = SkinLibrary.selectedId
+        scrollY = scrollY.coerceIn(0f, max(0f, rows.sumOf { ((if (it.entry == null) hdr else rh) + gp).toDouble() }.toFloat() - list.height()))
+        nextScroll = list
+        c.save(); c.clipRect(list)
+        var yy = list.top - scrollY
+        rows.forEach { row ->
+            val e = row.entry
+            if (e == null) { // title of a skin pack
+                small(c, row.header.orEmpty().uppercase() + "  ·  " + Tf("dressing.skin_count", row.count), list.left + 4 * dp, yy + hdr - 5 * dp, 9f, a, Paint.Align.LEFT, 0.2f, true)
+                yy += hdr + gp; return@forEach
+            }
+            val rc = RectF(list.left, yy, list.right, yy + rh); yy += rh + gp
+            if (rc.bottom < list.top || rc.top > list.bottom) return@forEach
+            val on = e.id == sel
+            pFill.style = Paint.Style.FILL; pFill.color = Color.argb(175, 0, 0, 0); c.drawRoundRect(rc, 10 * dp, 10 * dp, pFill)
+            if (on) { pFill.color = acc(levelDef(0), 60); c.drawRoundRect(rc, 10 * dp, 10 * dp, pFill) }
+            pFill.style = Paint.Style.STROKE; pFill.strokeWidth = (if (on) 3f else 2f) * dp; pFill.color = if (on) a else acc(levelDef(0), 150); c.drawRoundRect(rc, 10 * dp, 10 * dp, pFill)
+            small(c, e.name, rc.left + 12 * dp, rc.top + 20 * dp, 12f, Color.WHITE, Paint.Align.LEFT, 0.02f, true)
+            small(c, e.source, rc.left + 12 * dp, rc.bottom - 9 * dp, 8.5f, Color.rgb(190, 185, 160), Paint.Align.LEFT, 0.06f, true)
+            if (on) small(c, "dressing.wearing", rc.right - 12 * dp, rc.top + 20 * dp, 9f, a, Paint.Align.RIGHT, 0.2f, true)
+            hitClip(rc, list) { SkinLibrary.select(e) }
+        }
+        c.restore()
+        val pv = RectF(w * 0.60f, h * 0.26f, w * 0.95f, h * 0.70f)
+        pFill.style = Paint.Style.FILL; pFill.color = Color.argb(150, 0, 0, 0); c.drawRoundRect(pv, 16 * dp, 16 * dp, pFill)
+        pFill.style = Paint.Style.STROKE; pFill.strokeWidth = 2 * dp; pFill.color = acc(levelDef(0), 120); c.drawRoundRect(pv, 16 * dp, 16 * dp, pFill)
+        drawSkinPreview(c, RectF(pv.left + pv.width() * 0.25f, pv.top + 6 * dp, pv.right - pv.width() * 0.25f, pv.bottom - 24 * dp))
+        small(c, SkinLibrary.selected().name, pv.centerX(), pv.bottom - 9 * dp, 10f, Color.rgb(220, 212, 185), spacing = 0.15f, bold = true)
+        val by = pv.bottom + 10 * dp; val bh = 38 * dp; val half = (pv.width() - 8 * dp) / 2
+        btn(c, RectF(pv.left, by, pv.left + half, by + bh), "dressing.import", false, a) { pickSkinFiles() }
+        btn(c, RectF(pv.left + half + 8 * dp, by, pv.right, by + bh), "menu.back", true, a) { scr = drBack }
+        val dir = SkinLibrary.dirs.firstOrNull()?.path ?: ""
+        small(c, if (drMsg.isNotEmpty()) drMsg else Tf("dressing.hint_android", dir), w / 2, h - 10 * dp, 9f, Color.rgb(200, 195, 160))
     }
 
     /** In-game buttons: small options icon (top-centre) and the walk / run toggle (bottom-right). */
@@ -719,6 +820,7 @@ class GameView(private val act: Activity, private val gpu: GpuFrameView) : Surfa
                     Scr.OPTIONS -> drawOptions(c)
                     Scr.DIFFICULTY -> drawPicker(c)
                     Scr.MAIN -> drawMain(c)
+                    Scr.DRESSING -> drawDressing(c)
                     else -> {}
                 }
                 hits = cur; fovR = nextFov; fogR = nextFog; scrollR = nextScroll

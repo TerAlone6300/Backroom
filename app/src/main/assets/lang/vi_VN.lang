@@ -229,3 +229,19 @@ level.mykitan=
 menu.sound=
 options.music=
 options.ambient=
+
+# ===== Dressing Room and skins =====
+dressing.title=
+dressing.import=
+dressing.folder=
+dressing.wearing=
+dressing.nothing_imported=
+dressing.no_file_picker=
+dressing.skin_count=
+dressing.imported_pack=
+dressing.external_skin=
+dressing.external_kept=
+dressing.built_in=
+dressing.hint_desktop=
+dressing.hint_android=
+dressing.folder_path=

@@ -230,3 +230,19 @@ level.mykitan=MYKITAN
 menu.sound=SOUND
 options.music=MUSIC
 options.ambient=AMBIENT
+
+# ===== Dressing Room and skins =====
+dressing.title=DRESSING ROOM
+dressing.import=IMPORT
+dressing.folder=FOLDER
+dressing.wearing=WEARING
+dressing.nothing_imported=Nothing imported: not a valid skin or skin pack
+dressing.no_file_picker=No file picker found
+dressing.skin_count=%d skin(s)
+dressing.imported_pack=Imported pack %s (%d skin(s))
+dressing.external_skin=External skin: %s
+dressing.external_kept=external · kept until replaced
+dressing.built_in=built-in
+dressing.hint_desktop=Skin packs (.brpack / .mcpack) are saved in %s  ·  IMPORT a .png: it stays until you import another
+dressing.hint_android=Packs (.brpack / .mcpack) are saved in %s  ·  IMPORT a .png: it stays until you import another
+dressing.folder_path=Folder: %s

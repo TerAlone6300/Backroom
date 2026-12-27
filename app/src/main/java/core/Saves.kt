@@ -49,6 +49,7 @@ object Store {
                 p.getProperty("fog")?.toIntOrNull()?.let { Settings.putFog(it) }
                 p.getProperty("renderer")?.toIntOrNull()?.let { Settings.renderer = it.coerceIn(R_CANVAS, R_VULKAN) }
                 p.getProperty("frame")?.toIntOrNull()?.let { Settings.putFrame(it) }
+                p.getProperty("skin")?.let { SkinLibrary.selectedId = it }
                 p.getProperty("lang")?.let { I18n.lang = I18n.fromCode(it) }
                 p.getProperty("fpsLimit")?.toIntOrNull()?.let { Settings.putFpsLimit(it) }
                 p.getProperty("vsync")?.let { Settings.putVsync(it == "1" || it.equals("true", ignoreCase = true)) }
@@ -66,7 +67,7 @@ object Store {
         val d = dir ?: return
         runCatching {
             put(File(d, "profile.properties"), java.util.Properties().apply {
-                setProperty("fov", Settings.fov.toString()); setProperty("fog", Settings.fog.toString()); setProperty("renderer", Settings.renderer.toString()); setProperty("frame", Settings.frameH.toString())
+                setProperty("fov", Settings.fov.toString()); setProperty("fog", Settings.fog.toString()); setProperty("renderer", Settings.renderer.toString()); setProperty("frame", Settings.frameH.toString()); setProperty("skin", SkinLibrary.selectedId)
                 setProperty("lang", I18n.lang)
                 setProperty("fpsLimit", Settings.fpsLimit.toString()); setProperty("vsync", if (Settings.vsync) "1" else "0")
                 setProperty("musicVol", Settings.musicVol.toString()); setProperty("ambientVol", Settings.ambientVol.toString())
