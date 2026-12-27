@@ -9,7 +9,7 @@ import kotlin.math.tan
 import kotlin.system.exitProcess
 
 fun main() {
-    val model = BbModel.load(File("app/src/main/assets/models/Almond_Water_Bottle.bbmodel").inputStream()) ?: run { println("cannot load the model (run from the repo root)"); exitProcess(2) }
+    val model = BbModel.load(File("app/src/main/assets/models/items/Almond_Water_Bottle.bbmodel").inputStream()) { File("app/src/main/assets/models/texture/$it").inputStream() } ?: run { println("cannot load the model (run from the repo root)"); exitProcess(2) }
     println("model: ${model.tris.size} triangles, lowest point at ${model.minY}")
     var worst = 0.0; var checked = 0
     for (fov in doubleArrayOf(60.0, 90.0)) for (hzOffset in intArrayOf(0, 60, -60, 130)) for (distance in doubleArrayOf(1.2, 1.6, 2.5, 4.0, 7.0, 12.0)) {

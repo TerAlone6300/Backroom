@@ -30,9 +30,9 @@ class BbModel(
     val height get() = maxY - minY
 
     companion object {
-        /** Parse a .bbmodel from an input stream. Returns null on any error. */
+        /** Parse a .bbmodel from an input stream. Returns null on any error. [texture] opens a PNG of models/texture/ by file name. */
         @Suppress("UNCHECKED_CAST")
-        fun load(stream: InputStream): BbModel? = runCatching {
+        fun load(stream: InputStream, texture: (String) -> InputStream? = { null }): BbModel? = runCatching {
             val text = stream.bufferedReader().use { it.readText() }
             val root = MiniJson.parse(text) as? Map<*, *> ?: return null
             val elements = root["elements"] as? List<*> ?: return null
@@ -47,14 +47,10 @@ class BbModel(
                 val t = tAny as? Map<*, *> ?: continue
                 uvW.add((t["uv_width"] as? Number)?.toFloat() ?: 0f); uvH.add((t["uv_height"] as? Number)?.toFloat() ?: 0f)
                 val src = t["source"] as? String ?: ""
-                if (!src.startsWith("data:image")) {
-                    textures.add(IntArray(4) { 0xFF1685E8.toInt() })
-                    texW.add(2); texH.add(2)
-                    continue
-                }
-                val b64 = src.substringAfter(",")
-                val bytes = Base64.getDecoder().decode(b64)
-                val decoded = decodePngRgba(bytes)
+                // embedded in the model, or a separate file named by relative_path
+                val bytes = if (src.startsWith("data:image")) Base64.getDecoder().decode(src.substringAfter(","))
+                    else (t["relative_path"] as? String)?.let { p -> texture(p.substringAfterLast('/'))?.use { it.readBytes() } }
+                val decoded = bytes?.let { decodePngRgba(it) }
                 if (decoded != null) {
                     textures.add(decoded.third)
                     texW.add(decoded.first)
@@ -346,22 +342,11 @@ object AlmondWaterModel {
         synchronized(this) {
             if (tried) return model
             tried = true
-            model = assetReader("models/Almond_Water_Bottle.bbmodel")?.use { BbModel.load(it) }
-            // Fallbacks for desktop / local testing
-            if (model == null) {
-                val candidates = listOf(
-                    "assets/models/Almond_Water_Bottle.bbmodel",
-                    "app/src/main/assets/models/Almond_Water_Bottle.bbmodel",
-                    "BackroomRepo/app/src/main/assets/models/Almond_Water_Bottle.bbmodel"
-                )
-                for (c in candidates) {
-                    val f = java.io.File(c)
-                    if (f.isFile) {
-                        model = f.inputStream().use { BbModel.load(it) }
-                        if (model != null) break
-                    }
-                }
-            }
+            // the bundled asset first, then the repo files (desktop / local testing)
+            fun open(path: String): InputStream? = assetReader(path)
+                ?: listOf("assets/", "app/src/main/assets/", "BackroomRepo/app/src/main/assets/")
+                    .map { java.io.File(it + path) }.firstOrNull { it.isFile }?.inputStream()
+            model = open("models/items/Almond_Water_Bottle.bbmodel")?.use { m -> BbModel.load(m) { open("models/texture/$it") } }
             return model
         }
     }
