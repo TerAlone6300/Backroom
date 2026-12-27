@@ -5,10 +5,11 @@ import java.io.DataOutputStream
 import java.util.zip.CRC32
 import java.util.zip.DeflaterOutputStream
 
-/** Built-in fallback skin, available without importing or selecting a user image. */
+/** The default skin: the bundled default_skin.png, or a generated figure if it cannot be read. */
 object DefaultPlayerSkin {
     val texture: SkinTexture by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        SkinTexture.fromPng(makePng(makeAtlas()))
+        runCatching { I18n.reader(PlayerSkinAssets.DEFAULT_ASSET)?.use { SkinTexture.fromPng(it.readBytes()) } }.getOrNull()
+            ?: SkinTexture.fromPng(makePng(makeAtlas()))
     }
 
     private fun makeAtlas(): IntArray {
