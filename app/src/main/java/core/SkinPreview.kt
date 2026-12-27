@@ -7,7 +7,8 @@ object SkinPreview {
     fun render(tex: SkinTexture, w: Int, h: Int, t: Double, out: IntArray) {
         require(w > 0 && h > 0 && out.size >= w * h)
         java.util.Arrays.fill(out, 0, w * h, 0)
-        val fov = Math.toRadians(38.0); val focal = w / (2.0 * Math.tan(fov / 2))
+        val fov = Math.toRadians(5.0) // narrow lens, far away: hardly any perspective distortion
+        val focal = w / (2.0 * Math.tan(fov / 2))
         val worldH = 1.8; val scale = worldH / 1.52
         val dist = worldH * focal / (h * 0.84) // the figure fills ~84% of the height
         val yaw = Math.PI + t * 0.9           // PI = facing the camera
