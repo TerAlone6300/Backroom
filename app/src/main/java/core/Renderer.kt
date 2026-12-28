@@ -51,6 +51,10 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
     private val wallBits = LongArray(2 * Scene.WIN_R + 1); private var winX = 0; private var winY = 0
     private val wallShade = IntArray(256) { (Shading.wallShade((it + 0.5) / 256) * 256).toInt() }
 
+    // indoor walls are cast before anything is drawn, so floor and ceiling pixels hidden behind them are never worked out
+    private val walls by lazy { Array(W) { Wall() } }
+    private val solidFrom = IntArray(W); private val solidTo = IntArray(W) // rows [from, to) that the wall covers completely
+
     private fun scanWalls(lv: Int, x: Double, y: Double) {
         winX = floor(x).toInt() - Scene.WIN_R; winY = floor(y).toInt() - Scene.WIN_R
         for (j in wallBits.indices) {
@@ -606,72 +610,103 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         val smooth = Settings.filterOn(); val effects = Settings.effectsOn()
         val hi = if (ow == null) hiTexOf(lv) else null; val manila = if (ow == null && lv == 0) hiTexOf(MANILA_TEX) else hi
         if (ow == null && effects) scanWalls(lv, x, y)
-        par(H) { b, r0, r1 ->
-            val lp = bands[b]
-            if (ow != null) { if (!overlayOnly) openRows(ow, px, lp, r0, r1, hz, vs, ch, fk, gl, t, x, y, dx, dy, plX, plY, d, ts); return@par }
-            for (yy in r0 until r1) {
-                val dr = yy - hz
-                if (dr == 0) { for (xx in 0 until W) px[yy * W + xx] = pack(8, 6, 4); continue }
-                val rd = 0.5 * H * vs / abs(dr)
-                val fog = 1.0 / (1 + rd * rd * fk)
-                val isFloor = dr > 0
-                val water = lv == LV_SUBLIMITY && isFloor
-                // texels of the largest mip under one pixel: across the screen, and from this row to the next
-                val l16 = Shading.lod16((rd * 2 * pl / W * HI_SIZE) * (rd / abs(dr) * HI_SIZE))
-                val bi = smooth && l16 == 0 // a mip that is not magnified needs no filtering
-                var cellX = Int.MIN_VALUE; var cellY = 0; var near = 0
-                for (xx in 0 until W) {
-                    val cx = camX[xx]
-                    val wx = x + (dx + plX * cx) * rd; val wy = y + (dy + plY * cx) * rd
-                    val ix = floor(wx).toInt(); val iy = floor(wy).toInt(); val u = wx - ix; val v = wy - iy
-                    val inMan = lv == 0 && Manila.inside(wx, wy)
-                    val mt = if (inMan) manila!! else hi!!
-                    val lamp = !isFloor && Math.floorMod(ix, d.period) == 1 && Math.floorMod(iy, d.period) == 1 // a ceiling panel
-                    var l = if (inMan) 1.05 else lightAt(d, lp, wx, wy, t) * gl
-                    if (effects && !lamp) {
-                        if (ix != cellX || iy != cellY) { cellX = ix; cellY = iy; near = nearWalls(ix, iy) }
-                        l *= Shading.corner(near, u, v, if (isFloor) 0.55 else 0.4)
-                        if (!isFloor) l *= 1 + Shading.glow(wx - (floor((wx - 1.5) * d.ip + 0.5) * d.period + 1.5), wy - (floor((wy - 1.5) * d.ip + 0.5) * d.period + 1.5))
-                    }
-                    val c = Shading.sample(if (isFloor) mt.floor else if (lamp) mt.panel else mt.ceil, u, v, Shading.level(l16, xx, yy, smooth), bi, false)
-                    px[yy * W + xx] = if (isFloor) mul(c, l * fog * 0.85 * (if (water) 0.85 + 0.2 * fsin(wx * 9 + t * 1.5) * fsin(wy * 9 + t * 1.1) else 1.0), tn)
-                    else if (lamp) mul(c, l * max(fog, 0.6), tn)
-                    else mul(c, l * fog, tn)
+        if (ow != null) {
+            par(H) { b, r0, r1 -> if (!overlayOnly) openRows(ow, px, bands[b], r0, r1, hz, vs, ch, fk, gl, t, x, y, dx, dy, plX, plY, d, ts) }
+            par(W) { b, c0, c1 ->
+                val lp = bands[b]
+                for (xx in c0 until c1) openCol(ow, lv, px, xx, lp, x, y, dx + plX * camX[xx], dy + plY * camX[xx], hz, vs, ch, fk, gl, t, d)
+            }
+        } else {
+            val tex = hi!!
+            par(W) { b, c0, c1 ->
+                val lp = bands[b]
+                for (xx in c0 until c1) {
+                    val wall = walls[xx]; val cx = camX[xx]
+                    castWall(lv, d, lp, x, y, dx + plX * cx, dy + plY * cx, pl, vs, fk, gl, t, tex.hasAlt, wall)
+                    zb[xx] = wall.perp
+                    solidFrom[xx] = ceil(hz - wall.lineH / 2).toInt(); solidTo[xx] = floor(hz + wall.lineH / 2).toInt()
                 }
             }
-        }
 
-        // textured walls (DDA; columns are split between threads)
-        par(W) { b, c0, c1 ->
-            val lp = bands[b]
-            if (ow != null) { for (xx in c0 until c1) openCol(ow, lv, px, xx, lp, x, y, dx + plX * camX[xx], dy + plY * camX[xx], hz, vs, ch, fk, gl, t, d); return@par }
-            val wall = Wall()
-            for (xx in c0 until c1) {
-                val cx = camX[xx]
-                castWall(lv, d, lp, x, y, dx + plX * cx, dy + plY * cx, pl, vs, fk, gl, t, hi!!.hasAlt, wall)
-                zb[xx] = wall.perp
-                val tex = when (wall.set) { 1 -> manila!!.wall; 2 -> hi.wallAlt; else -> hi.wall }
-                val lineH = wall.lineH; val top = hz - lineH / 2; val bottom = hz + lineH / 2; val perRow = 1 / lineH
-                val bi = smooth && wall.l16 == 0 // a mip that is not magnified needs no filtering
-                val k = (wall.br * 256).toInt().coerceIn(0, 640); val kr = k * tn[0]; val kg = k * tn[1]; val kb = k * tn[2]
-                for (yy in max(0, floor(top).toInt())..min(H - 1, ceil(bottom).toInt() - 1)) {
-                    var cover = 256 // how much of the pixel the wall fills, for the two at its edges
-                    if (yy < top || yy + 1 > bottom) {
-                        cover = ((min(yy + 1.0, bottom) - max(yy.toDouble(), top)) * 256).toInt().coerceIn(0, 256)
-                        if (!effects) cover = if (cover >= 128) 256 else 0
-                        if (cover == 0) continue
+            // floor and ceiling. The row `a` below the horizon and the row `a` above it look at the same map points, so they
+            // are drawn together. Threads take a few rows at a time: rows near the horizon are mostly wall and cost little.
+            val farthest = max(hz, H - 1 - hz)
+            val next = java.util.concurrent.atomic.AtomicInteger(0)
+            par(nt) { b, _, _ ->
+                val lp = bands[b]
+                while (true) {
+                    val first = next.getAndAdd(8)
+                    if (first > farthest) break
+                    for (a in first..min(first + 7, farthest)) {
+                        val above = hz - a; val below = hz + a
+                        if (a == 0) { if (above in 0 until H) px.fill(pack(8, 6, 4), above * W, (above + 1) * W); continue }
+                        val hasAbove = above in 0 until H; val hasBelow = below in 0 until H
+                        if (!hasAbove && !hasBelow) continue
+                        val rd = 0.5 * H * vs / a
+                        val fog = 1.0 / (1 + rd * rd * fk)
+                        // texels of the largest mip under one pixel: across the screen, and from this row to the next
+                        val l16 = Shading.lod16((rd * 2 * pl / W * HI_SIZE) * (rd / a * HI_SIZE))
+                        val bi = smooth && l16 == 0 // a mip that is not magnified needs no filtering
+                        var cellX = Int.MIN_VALUE; var cellY = 0; var near = 0
+                        for (xx in 0 until W) {
+                            val ceiling = hasAbove && (above < solidFrom[xx] || above >= solidTo[xx])
+                            val ground = hasBelow && (below < solidFrom[xx] || below >= solidTo[xx])
+                            if (!ceiling && !ground) continue
+                            val cx = camX[xx]
+                            val wx = x + (dx + plX * cx) * rd; val wy = y + (dy + plY * cx) * rd
+                            val ix = floor(wx).toInt(); val iy = floor(wy).toInt(); val u = wx - ix; val v = wy - iy
+                            val inMan = lv == 0 && Manila.inside(wx, wy)
+                            val mt = if (inMan) manila!! else tex
+                            val light = if (inMan) 1.05 else lightAt(d, lp, wx, wy, t) * gl
+                            if (effects && (ix != cellX || iy != cellY)) { cellX = ix; cellY = iy; near = nearWalls(ix, iy) }
+                            if (ground) {
+                                val l = if (effects) light * Shading.corner(near, u, v, 0.55) else light
+                                val c = Shading.sample(mt.floor, u, v, Shading.level(l16, xx, below, smooth), bi, false)
+                                val wet = if (lv == LV_SUBLIMITY) 0.85 + 0.2 * fsin(wx * 9 + t * 1.5) * fsin(wy * 9 + t * 1.1) else 1.0
+                                px[below * W + xx] = mul(c, l * fog * 0.85 * wet, tn)
+                            }
+                            if (ceiling) {
+                                val lamp = Math.floorMod(ix, d.period) == 1 && Math.floorMod(iy, d.period) == 1 // a ceiling panel
+                                var l = light
+                                if (effects && !lamp) {
+                                    l *= Shading.corner(near, u, v, 0.4)
+                                    l *= 1 + Shading.glow(wx - (floor((wx - 1.5) * d.ip + 0.5) * d.period + 1.5), wy - (floor((wy - 1.5) * d.ip + 0.5) * d.period + 1.5))
+                                }
+                                val c = Shading.sample(if (lamp) mt.panel else mt.ceil, u, v, Shading.level(l16, xx, above, smooth), bi, false)
+                                px[above * W + xx] = mul(c, l * (if (lamp) max(fog, 0.6) else fog), tn)
+                            }
+                        }
                     }
-                    val v = ((yy + 0.5 - top) * perRow).coerceIn(0.0, 0.999999)
-                    val level = Shading.level(wall.l16, xx, yy, smooth)
-                    val shade = if (effects) wallShade[(v * 256).toInt()] else 256
-                    var c = if (wall.unstable) { // cold, wobbling texture = not solid
-                        val u = wall.u + (sin(t * 11 + yy * 0.25) * 4).toInt() / 64.0 // stepped on purpose: a jagged tear
-                        val streak = 1 + 0.16 * (h(yy shr 2, (t * 12).toInt(), 5151) - 0.5) // flickering rows: a clean wallpaper still tears
-                        val c0v = mul(Shading.sample(tex, u - floor(u), v, level, bi, true), wall.br * (0.85 + 0.3 * sin(t * 7 + xx * 0.1)) * streak * shade / 256, tn)
-                        pack((((c0v shr 16) and 255) * 3) / 4, ((c0v shr 8) and 255) + 25, (c0v and 255) + 60)
-                    } else mul2(Shading.sample(tex, wall.u, v, level, bi, true), (kr * shade) shr 8, (kg * shade) shr 8, (kb * shade) shr 8)
-                    if (cover < 256) c = Shading.mix(px[yy * W + xx], c, cover) or (0xFF shl 24)
-                    px[yy * W + xx] = c
+                }
+            }
+
+            // textured walls (columns are split between threads)
+            par(W) { _, c0, c1 ->
+                for (xx in c0 until c1) {
+                    val wall = walls[xx]
+                    val paper = when (wall.set) { 1 -> manila!!.wall; 2 -> tex.wallAlt; else -> tex.wall }
+                    val lineH = wall.lineH; val top = hz - lineH / 2; val bottom = hz + lineH / 2; val perRow = 1 / lineH
+                    val bi = smooth && wall.l16 == 0 // a mip that is not magnified needs no filtering
+                    val k = (wall.br * 256).toInt().coerceIn(0, 640); val kr = k * tn[0]; val kg = k * tn[1]; val kb = k * tn[2]
+                    for (yy in max(0, floor(top).toInt())..min(H - 1, ceil(bottom).toInt() - 1)) {
+                        var cover = 256 // how much of the pixel the wall fills, for the two at its edges
+                        if (yy < top || yy + 1 > bottom) {
+                            cover = ((min(yy + 1.0, bottom) - max(yy.toDouble(), top)) * 256).toInt().coerceIn(0, 256)
+                            if (!effects) cover = if (cover >= 128) 256 else 0
+                            if (cover == 0) continue
+                        }
+                        val v = ((yy + 0.5 - top) * perRow).coerceIn(0.0, 0.999999)
+                        val level = Shading.level(wall.l16, xx, yy, smooth)
+                        val shade = if (effects) wallShade[(v * 256).toInt()] else 256
+                        var c = if (wall.unstable) { // cold, wobbling texture = not solid
+                            val u = wall.u + (sin(t * 11 + yy * 0.25) * 4).toInt() / 64.0 // stepped on purpose: a jagged tear
+                            val streak = 1 + 0.16 * (h(yy shr 2, (t * 12).toInt(), 5151) - 0.5) // flickering rows: a clean wallpaper still tears
+                            val c0v = mul(Shading.sample(paper, u - floor(u), v, level, bi, true), wall.br * (0.85 + 0.3 * sin(t * 7 + xx * 0.1)) * streak * shade / 256, tn)
+                            pack((((c0v shr 16) and 255) * 3) / 4, ((c0v shr 8) and 255) + 25, (c0v and 255) + 60)
+                        } else mul2(Shading.sample(paper, wall.u, v, level, bi, true), (kr * shade) shr 8, (kg * shade) shr 8, (kb * shade) shr 8)
+                        if (cover < 256) c = Shading.mix(px[yy * W + xx], c, cover) or (0xFF shl 24)
+                        px[yy * W + xx] = c
+                    }
                 }
             }
         }
