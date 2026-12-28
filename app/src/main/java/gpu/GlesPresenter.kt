@@ -27,7 +27,7 @@ class GlesPresenter(private val surface: Surface, private val w: Int, private va
     private val tex = IntArray(3)   // 0 scene data, 1 level textures, 2 the CPU's frame
     private var texSerial = -1      // the level textures in the GPU are those of this SceneData.texSerial
     private val dataBuf = direct(Scene.DATA_W * Scene.DATA_H * 16)
-    private val texBuf = direct(Scene.TEX_LAYERS * Scene.TEX_SIZE * Scene.TEX_SIZE * 4)
+    private val texBuf = direct(Scene.TEX_LAYERS * HI_CHAIN * 4)
     private val frameBuf = direct(w * h * 4)
     private val viewBuf = direct(16)
     private val dataF = dataBuf.asFloatBuffer(); private val texI = texBuf.asIntBuffer()   // views: no new objects per frame
@@ -76,8 +76,10 @@ class GlesPresenter(private val surface: Surface, private val w: Int, private va
         GLES30.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES30.GL_RGBA32F, Scene.DATA_W, Scene.DATA_H, 0, GLES20.GL_RGBA, GLES20.GL_FLOAT, null)
         params(GLES20.GL_TEXTURE_2D, GLES20.GL_NEAREST, GLES20.GL_CLAMP_TO_EDGE)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE1); GLES20.glBindTexture(GLES30.GL_TEXTURE_2D_ARRAY, tex[1])
-        GLES30.glTexImage3D(GLES30.GL_TEXTURE_2D_ARRAY, 0, GLES30.GL_RGBA8, Scene.TEX_SIZE, Scene.TEX_SIZE, Scene.TEX_LAYERS, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
+        GLES30.glTexStorage3D(GLES30.GL_TEXTURE_2D_ARRAY, Scene.TEX_MIPS, GLES30.GL_RGBA8, Scene.TEX_SIZE, Scene.TEX_SIZE, Scene.TEX_LAYERS)
         params(GLES30.GL_TEXTURE_2D_ARRAY, GLES20.GL_NEAREST, GLES20.GL_REPEAT)
+        // the shader picks the mip itself (texelFetch), which needs a mipmapping min filter to see the levels
+        GLES20.glTexParameteri(GLES30.GL_TEXTURE_2D_ARRAY, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST_MIPMAP_NEAREST)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE2); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex[2])
         GLES30.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
         params(GLES20.GL_TEXTURE_2D, GLES20.GL_LINEAR, GLES20.GL_CLAMP_TO_EDGE)   // a CPU frame is scaled smoothly
@@ -96,7 +98,14 @@ class GlesPresenter(private val surface: Surface, private val w: Int, private va
         if (scene.texSerial != texSerial) {
             texI.clear(); texI.put(scene.tex)
             GLES20.glActiveTexture(GLES20.GL_TEXTURE1); GLES20.glBindTexture(GLES30.GL_TEXTURE_2D_ARRAY, tex[1])
-            GLES30.glTexSubImage3D(GLES30.GL_TEXTURE_2D_ARRAY, 0, 0, 0, 0, Scene.TEX_SIZE, Scene.TEX_SIZE, Scene.TEX_LAYERS, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, texBuf)
+            var at = 0
+            for (m in 0 until Scene.TEX_MIPS) {   // scene.tex holds mip 0 of every layer, then mip 1, ...
+                val size = Scene.TEX_SIZE shr m
+                texBuf.position(at * 4)
+                GLES30.glTexSubImage3D(GLES30.GL_TEXTURE_2D_ARRAY, m, 0, 0, 0, size, size, Scene.TEX_LAYERS, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, texBuf)
+                at += size * size * Scene.TEX_LAYERS
+            }
+            texBuf.position(0)
             texSerial = scene.texSerial
         }
         return draw(viewW, viewH)

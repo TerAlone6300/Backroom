@@ -19,15 +19,18 @@ object Scene {
     const val VIEW = 12                    // vec4: (view width, view height, mode 0 = scene / 1 = uploaded frame, 0), filled in by the presenter's caller
     const val CELL = 13                    // vec4: (floor x, floor y, fraction x, fraction y) of the camera: float32 cannot hold far-away positions exactly
     const val COL = 8192                   // 3 vec4 per screen column: wall hit
-    /** Texture layers: 0 wall, 1 floor, 2 ceiling, 3 lamp panel of the level, 4..7 the same for the Manila Room. */
-    const val TEX_LAYERS = 8
-    const val TEX_SIZE = 64
+    /** The walls round the camera, for ambient occlusion: 2 * WIN_R + 1 rows of as many bits, 24 bits per float. */
+    const val WIN = 4800; const val WIN_R = 24
+    /** Texture layers: 0 wall, 1 floor, 2 ceiling, 3 lamp panel of the level, 4..7 the same for the Manila Room, 8 the level's second wallpaper. */
+    const val TEX_LAYERS = 9
+    const val TEX_SIZE = HI_SIZE
+    const val TEX_MIPS = HI_MIPS
 }
 
 class SceneData {
     val f = FloatArray(Scene.DATA_W * Scene.DATA_H * 4)
-    /** Texture layers (see Scene.TEX_LAYERS), 0xAARRGGBB, layer after layer. */
-    val tex = IntArray(Scene.TEX_LAYERS * Scene.TEX_SIZE * Scene.TEX_SIZE)
+    /** Texture layers (see Scene.TEX_LAYERS), 0xAARRGGBB: mip 0 of every layer, then mip 1 of every layer, and so on. */
+    val tex = IntArray(Scene.TEX_LAYERS * HI_CHAIN)
     /** Level whose textures are in `tex`. */
     var texLevel = Int.MIN_VALUE
     /** Bumped whenever `tex` changed: a presenter re-uploads the textures when it differs from the one it last saw. */
@@ -43,15 +46,13 @@ class SceneData {
         f[k] = a.toFloat(); f[k + 1] = b.toFloat(); f[k + 2] = c.toFloat(); f[k + 3] = d.toFloat()
     }
 
-    /** Copies the 64x64 texture sets of `lv` (and the Manila Room's) into `tex` if they are not there yet. */
+    /** Copies the textures of `lv` (and the Manila Room's) into `tex` if they are not there yet. */
     fun useTextures(lv: Int) {
         if (texLevel == lv) return
-        val n = Scene.TEX_SIZE * Scene.TEX_SIZE
-        fun set(ts: TexSet, layer: Int) {
-            System.arraycopy(ts.wall, 0, tex, layer * n, n); System.arraycopy(ts.floor, 0, tex, (layer + 1) * n, n)
-            System.arraycopy(ts.ceil, 0, tex, (layer + 2) * n, n); System.arraycopy(ts.panel, 0, tex, (layer + 3) * n, n)
-        }
-        set(texOf(lv), 0); set(MANILA, 4)
+        val hi = hiTexOf(lv); val man = hiTexOf(MANILA_TEX)
+        val layers = listOf(hi.wall, hi.floor, hi.ceil, hi.panel, man.wall, man.floor, man.ceil, man.panel, hi.wallAlt)
+        var at = 0
+        for (m in 0 until Scene.TEX_MIPS) for (t in layers) { System.arraycopy(t.mip[m], 0, tex, at, t.mip[m].size); at += t.mip[m].size }
         texLevel = lv; texSerial++
     }
 }

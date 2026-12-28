@@ -6,6 +6,7 @@ import kotlin.math.*
 object Level00Threshold : LevelSpec {
     override val def = LevelDef(0, "level.level_0", "level.threshold", "level.endless_yellow_rooms_humming_lights", "menu.none", 0, 0, 3, 0.18, 0.40, 0.015, intArrayOf(256, 256, 256), 0xF4E482, isolated = true, danger = 1)
     override val noclip = intArrayOf(1, 1, 1, 1, 1, 1, 1, 1)
+    override val wallpapers = listOf("wallpaper_arrows", "wallpaper_dots")
     override val flicker = doubleArrayOf(0.12, 0.20, 0.27)
 
     override fun wall(x: Int, y: Int): Boolean { // The Lobby: 6x6 rooms, 2-wide doors, pillars
@@ -21,7 +22,7 @@ object Level00Threshold : LevelSpec {
 
     override fun keepsMaze(x: Int, y: Int) = Manila.inClear(x, y) // the Manila Room stays untouched by long hallways
 
-    override fun textures(t: TexSet) = t.paint { x, y, i -> // yellow wallpaper, damp carpet, drop ceiling, fluorescent panel
+    override fun textures(t: TexSet) = t.paint { x, y, i -> // yellow wallpaper (painted fallback for [wallpapers]), damp carpet, drop ceiling, fluorescent panel
         var r = 214.0; var g = 190.0; var b = 98.0
         var f = 0.92 + 0.16 * h(x, y, 21)
         if (x % 16 < 2) { r *= 0.88; g *= 0.88; b *= 0.8 }

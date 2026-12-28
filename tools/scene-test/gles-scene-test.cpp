@@ -56,15 +56,15 @@ int main(int argc, char** argv) {
     glUseProgram(prog);
     glUniform1i(glGetUniformLocation(prog, "uData"), 0); glUniform1i(glGetUniformLocation(prog, "uTex"), 1); glUniform1i(glGetUniformLocation(prog, "uFrame"), 2);
 
-    const int DW = 2048, DH = 8, TL = 8, TS = 64;
+    const int DW = 2048, DH = 8, TL = 9, TS = 512, TM = 10, CHAIN = 349525;
     GLuint t[3]; glGenTextures(3, t);
     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, t[0]);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, DW, DH, 0, GL_RGBA, GL_FLOAT, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D_ARRAY, t[1]);
-    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, TS, TS, TL, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexStorage3D(GL_TEXTURE_2D_ARRAY, TM, GL_RGBA8, TS, TS, TL);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
     glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, t[2]);     // the CPU-frame texture (open-world levels), not used by these cases
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
@@ -77,11 +77,12 @@ int main(int argc, char** argv) {
     for (const std::string& n : listCases(dir)) {
         if (!filter.empty() && n.find(filter) == std::string::npos) continue;
         auto scene = readFile(dir + "/" + n + ".scene.f32"), tex = readFile(dir + "/" + n + ".tex.u32"), cpu = readFile(dir + "/" + n + ".cpu.raw");
-        if (scene.size() != size_t(DW) * DH * 16 || tex.size() != size_t(TL) * TS * TS * 4 || cpu.size() != size_t(W) * H * 4) { std::printf("%-26s bad data sizes\n", n.c_str()); bad++; continue; }
+        if (scene.size() != size_t(DW) * DH * 16 || tex.size() != size_t(TL) * CHAIN * 4 || cpu.size() != size_t(W) * H * 4) { std::printf("%-26s bad data sizes\n", n.c_str()); bad++; continue; }
         float* f = reinterpret_cast<float*>(scene.data());
         f[12 * 4] = float(W); f[12 * 4 + 1] = float(H); f[12 * 4 + 2] = 0.0f; f[12 * 4 + 3] = 0.0f;   // view size and mode: the presenter's job
         glActiveTexture(GL_TEXTURE0); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, DW, DH, GL_RGBA, GL_FLOAT, f);
-        glActiveTexture(GL_TEXTURE1); glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, 0, TS, TS, TL, GL_RGBA, GL_UNSIGNED_BYTE, tex.data());
+        glActiveTexture(GL_TEXTURE1);
+        for (int m = 0, at = 0; m < TM; m++) { const int s = TS >> m; glTexSubImage3D(GL_TEXTURE_2D_ARRAY, m, 0, 0, 0, s, s, TL, GL_RGBA, GL_UNSIGNED_BYTE, tex.data() + size_t(at) * 4); at += s * s * TL; }
         glViewport(0, 0, W, H); glDrawArrays(GL_TRIANGLES, 0, 3);
         std::vector<uint8_t> rgba(size_t(W) * H * 4); glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
         GLenum err = glGetError(); if (err) { std::printf("%-26s GL error 0x%x\n", n.c_str(), err); return 1; }

@@ -201,12 +201,12 @@ bool VkFramePresenter::findMemoryType(uint32_t typeBits, VkMemoryPropertyFlags w
     return false;
 }
 
-bool VkFramePresenter::makeImage(Image& im, VkFormat fmt, uint32_t w, uint32_t h, uint32_t layers, const char* what) {
+bool VkFramePresenter::makeImage(Image& im, VkFormat fmt, uint32_t w, uint32_t h, uint32_t layers, const char* what, uint32_t mips) {
     VkImageCreateInfo ii{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
     ii.imageType = VK_IMAGE_TYPE_2D;
     ii.format = fmt;
     ii.extent = {w, h, 1};
-    ii.mipLevels = 1;
+    ii.mipLevels = mips;
     ii.arrayLayers = layers;
     ii.samples = VK_SAMPLE_COUNT_1_BIT;
     ii.tiling = VK_IMAGE_TILING_OPTIMAL;
@@ -227,7 +227,7 @@ bool VkFramePresenter::makeImage(Image& im, VkFormat fmt, uint32_t w, uint32_t h
     vi.image = im.img;
     vi.viewType = layers > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
     vi.format = fmt;
-    vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layers};
+    vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, mips, 0, layers};
     VK_TRY(fn_.CreateImageView(device_, &vi, nullptr, &im.view), what);
     return true;
 }
@@ -255,7 +255,7 @@ bool VkFramePresenter::createFrameResources() {
     // UNORM, not SRGB: the colours are already display-encoded.
     if (!makeImage(frameTex_, VK_FORMAT_B8G8R8A8_UNORM, fw_, fh_, 1, "create frame texture") ||
         !makeImage(dataTex_, VK_FORMAT_R32G32B32A32_SFLOAT, kDataW, kDataH, 1, "create scene data texture") ||
-        !makeImage(arrTex_, VK_FORMAT_B8G8R8A8_UNORM, kTexSize, kTexSize, kTexLayers, "create level texture array"))
+        !makeImage(arrTex_, VK_FORMAT_B8G8R8A8_UNORM, kTexSize, kTexSize, kTexLayers, "create level texture array", kTexMips))
         return false;
 
     VkSamplerCreateInfo si{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
@@ -578,7 +578,7 @@ bool VkFramePresenter::record(const Frame& f, uint32_t imageIndex, bool upFrame,
     VK_TRY(fn_.BeginCommandBuffer(f.cmd, &bi), "begin command buffer");
 
     const VkImageSubresourceRange one{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-    const VkImageSubresourceRange all{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, kTexLayers};
+    const VkImageSubresourceRange all{VK_IMAGE_ASPECT_COLOR_BIT, 0, kTexMips, 0, kTexLayers};
     auto barrier = [&](Image& im, const VkImageSubresourceRange& range, VkImageLayout from, VkImageLayout to, VkAccessFlags src, VkAccessFlags dst) {
         VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
         b.srcAccessMask = src;
@@ -609,9 +609,16 @@ bool VkFramePresenter::record(const Frame& f, uint32_t imageIndex, bool upFrame,
         fn_.CmdCopyBufferToImage(f.cmd, f.frame.buf, frameTex_.img, DST, 1, &copy);
     }
     if (upTex) {
-        copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, kTexLayers};
-        copy.imageExtent = {kTexSize, kTexSize, 1};
-        fn_.CmdCopyBufferToImage(f.cmd, f.tex.buf, arrTex_.img, DST, 1, &copy);
+        VkBufferImageCopy mips[kTexMips]{};   // the buffer holds mip 0 of every layer, then mip 1, ...
+        VkDeviceSize at = 0;
+        for (uint32_t m = 0; m < kTexMips; m++) {
+            const uint32_t size = kTexSize >> m;
+            mips[m].bufferOffset = at;
+            mips[m].imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, m, 0, kTexLayers};
+            mips[m].imageExtent = {size, size, 1};
+            at += VkDeviceSize(size) * size * kTexLayers * 4;
+        }
+        fn_.CmdCopyBufferToImage(f.cmd, f.tex.buf, arrTex_.img, DST, kTexMips, mips);
     }
 
     VkImageMemoryBarrier post[3]; uint32_t nq = 0;

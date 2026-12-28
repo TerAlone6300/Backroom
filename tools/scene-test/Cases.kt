@@ -4,8 +4,8 @@ import com.backrooms.game.*
 class Case(val name: String, val g: Game, val t: Double, val others: List<DoubleArray>, val hud: Boolean)
 
 private fun mk(name: String, lv: Int, x: Double? = null, y: Double? = null, a: Double = 0.7, hud: Boolean = true, t: Double = 3.7,
-               fov: Int = 60, fog: Int = 100, others: Boolean = false, setup: (Game) -> Unit = {}): () -> Case = {
-    Settings.fov = fov; Settings.fog = fog
+               fov: Int = 60, fog: Int = 100, others: Boolean = false, quality: Int = Settings.Q_HIGH, setup: (Game) -> Unit = {}): () -> Case = {
+    Settings.fov = fov; Settings.fog = fog; Settings.quality = quality
     useWorld(1337)                 // the original world: the same on every run
     val g = Game(); g.enter(lv)
     g.entities.clear(); g.ghosts.clear()   // entities are random: the cases place their own
@@ -75,5 +75,7 @@ fun allCases(): List<() -> Case> {
     out.add(mk("fx_near_flash", 1, a = 0.7, setup = { it.near = 1.0; it.flash = 0.3 }))
     out.add(mk("fx_dead_fade", 0, a = 0.7, setup = { it.dead = true; it.deadT = 0.6 }))
     out.add(mk("hud_off", 0, hud = false))
+    out.add(mk("lv0_quality_medium", 0, quality = Settings.Q_MED))
+    out.add(mk("lv0_quality_low", 0, quality = Settings.Q_LOW))
     return out
 }

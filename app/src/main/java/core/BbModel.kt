@@ -130,7 +130,7 @@ class BbModel(
          * Minimal PNG RGBA decoder with basic filter support (None / Sub / Up / Average / Paeth).
          * Good enough for the solid-ish textures in the almond water model.
          */
-        private fun decodePngRgba(bytes: ByteArray): Triple<Int, Int, IntArray>? = runCatching {
+        internal fun decodePngRgba(bytes: ByteArray): Triple<Int, Int, IntArray>? = runCatching {
             require(bytes.size > 24 && bytes[0] == 0x89.toByte())
             var pos = 8
             var width = 0; var height = 0; var colorType = 0

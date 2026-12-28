@@ -47,6 +47,62 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         }
     }
     private val bands = Array(nt) { Lamps() }
+    // indoor ambient occlusion: one bit per wall cell round the camera, and the wall shade by height
+    private val wallBits = LongArray(2 * Scene.WIN_R + 1); private var winX = 0; private var winY = 0
+    private val wallShade = IntArray(256) { (Shading.wallShade((it + 0.5) / 256) * 256).toInt() }
+
+    private fun scanWalls(lv: Int, x: Double, y: Double) {
+        winX = floor(x).toInt() - Scene.WIN_R; winY = floor(y).toInt() - Scene.WIN_R
+        for (j in wallBits.indices) {
+            var row = 0L
+            for (i in wallBits.indices) if (isWall(lv, winX + i, winY + j)) row = row or (1L shl i)
+            wallBits[j] = row
+        }
+    }
+
+    /** The wall neighbours of a cell, as [Shading.corner] wants them. */
+    private fun nearWalls(ix: Int, iy: Int): Int {
+        val cx = ix - winX; val cy = iy - winY
+        if (cx < 1 || cy < 1 || cx >= wallBits.size - 1 || cy >= wallBits.size - 1) return 0
+        val up = (wallBits[cy - 1] shr (cx - 1)).toInt(); val mid = (wallBits[cy] shr (cx - 1)).toInt(); val down = (wallBits[cy + 1] shr (cx - 1)).toInt()
+        // bit 0 of each is the column to the west, bit 1 this one, bit 2 the one to the east
+        return (mid and 1) or ((mid and 4) shr 1) or ((up and 2) shl 1) or ((down and 2) shl 2) or
+            ((up and 1) shl 4) or ((up and 4) shl 3) or ((down and 1) shl 6) or ((down and 4) shl 5) or ((mid and 2) shl 7)
+    }
+
+    /** What one screen column of an indoor level sees. */
+    private class Wall(var set: Int = 0, var u: Double = 0.0, var br: Double = 0.0, var perp: Double = 0.0, var lineH: Double = 0.0,
+                       var l16: Int = 0, var unstable: Boolean = false)
+
+    /** The wall DDA of one column (render() and buildScene() both use it). set: 0 level, 1 Manila Room, 2 the level's other wallpaper. */
+    private fun castWall(lv: Int, d: LevelDef, lp: Lamps, x: Double, y: Double, rx: Double, ry: Double, pl: Double, vs: Double,
+                         fk: Double, gl: Double, t: Double, hasAlt: Boolean, out: Wall) {
+        var mapX = floor(x).toInt(); var mapY = floor(y).toInt()
+        val ddx = abs(1 / rx); val ddy = abs(1 / ry)
+        val stepX = if (rx < 0) -1 else 1; val stepY = if (ry < 0) -1 else 1
+        var sdx = if (rx < 0) (x - mapX) * ddx else (mapX + 1 - x) * ddx
+        var sdy = if (ry < 0) (y - mapY) * ddy else (mapY + 1 - y) * ddy
+        var side = 0; var n = 0
+        while (n++ < Settings.ddaSteps()) {
+            if (sdx < sdy) { sdx += ddx; mapX += stepX; side = 0 } else { sdy += ddy; mapY += stepY; side = 1 }
+            if (isWall(lv, mapX, mapY)) break
+        }
+        val man = lv == 0 && Manila.inBox(mapX, mapY)
+        val fx = if (side == 0) mapX - stepX else mapX; val fy = if (side == 1) mapY - stepY else mapY // the open cell the face is seen from
+        val perp = (if (side == 0) sdx - ddx else sdy - ddy).coerceAtLeast(0.05)
+        val hx = x + perp * rx; val hy = y + perp * ry
+        val along = (if (side == 0) hy else hx).let { it - floor(it) }
+        var br = (if (man) 1.05 else lightAt(d, lp, hx, hy, t) * gl) / (1 + perp * perp * fk) * (if (side == 1) 0.82 else 1.0)
+        if (Settings.effectsOn()) br *= Shading.innerCorner(along,
+            if (side == 0) isWall(lv, fx, mapY - 1) else isWall(lv, mapX - 1, fy),
+            if (side == 0) isWall(lv, fx, mapY + 1) else isWall(lv, mapX + 1, fy))
+        val lineH = H * vs / perp
+        // rooms are 6 cells: each one has its own paper
+        out.set = if (man) 1 else if (hasAlt && h(Math.floorDiv(fx, 6), Math.floorDiv(fy, 6), 57) < 0.4) 2 else 0
+        out.u = if ((side == 0 && rx > 0) || (side == 1 && ry < 0)) 1.0 - along else along
+        out.br = br; out.perp = perp; out.lineH = lineH; out.unstable = unstable(lv, mapX, mapY)
+        out.l16 = Shading.lod16((HI_SIZE / lineH) * (HI_SIZE * 2 * perp * pl / (W * abs(if (side == 0) rx else ry))))
+    }
     private val rowTmp = IntArray(W)
     private val colU = IntArray(W); private val rowV = IntArray(H) // city sky lookup: azimuth per column, elevation per row
     // rich open worlds (a sun): fractional sky lookup for a smooth sky, haze colour per column, sun direction, light shafts + pollen
@@ -547,6 +603,9 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
             val bf = ow.bakeFrom
             if (bf != null && Settings.filterOn() && !overlayOnly) { bake = bakeFor(g.level, ow, ts, x, y).also { it.update(x, y) }; bakeFrom = bf } else bake = null // overlay only: the GPU has its own bake (meshBakeFor)
         }
+        val smooth = Settings.filterOn(); val effects = Settings.effectsOn()
+        val hi = if (ow == null) hiTexOf(lv) else null; val manila = if (ow == null && lv == 0) hiTexOf(MANILA_TEX) else hi
+        if (ow == null && effects) scanWalls(lv, x, y)
         par(H) { b, r0, r1 ->
             val lp = bands[b]
             if (ow != null) { if (!overlayOnly) openRows(ow, px, lp, r0, r1, hz, vs, ch, fk, gl, t, x, y, dx, dy, plX, plY, d, ts); return@par }
@@ -557,16 +616,27 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
                 val fog = 1.0 / (1 + rd * rd * fk)
                 val isFloor = dr > 0
                 val water = lv == LV_SUBLIMITY && isFloor
+                // texels of the largest mip under one pixel: across the screen, and from this row to the next
+                val l16 = Shading.lod16((rd * 2 * pl / W * HI_SIZE) * (rd / abs(dr) * HI_SIZE))
+                val bi = smooth && l16 == 0 // a mip that is not magnified needs no filtering
+                var cellX = Int.MIN_VALUE; var cellY = 0; var near = 0
                 for (xx in 0 until W) {
                     val cx = camX[xx]
                     val wx = x + (dx + plX * cx) * rd; val wy = y + (dy + plY * cx) * rd
-                    val tx = ((wx - floor(wx)) * 64).toInt() and 63; val ty = ((wy - floor(wy)) * 64).toInt() and 63
-                    val mt = if (lv == 0 && Manila.inside(wx, wy)) MANILA else ts
-                    val l = if (mt === MANILA) 1.05 else lightAt(d, lp, wx, wy, t) * gl
-                    px[yy * W + xx] = if (isFloor) mul(mt.floor[ty * 64 + tx], l * fog * 0.85 * (if (water) 0.85 + 0.2 * fsin(wx * 9 + t * 1.5) * fsin(wy * 9 + t * 1.1) else 1.0), tn)
-                    else if (Math.floorMod(floor(wx).toInt(), d.period) == 1 && Math.floorMod(floor(wy).toInt(), d.period) == 1)
-                        mul(mt.panel[ty * 64 + tx], l * max(fog, 0.6), tn)
-                    else mul(mt.ceil[ty * 64 + tx], l * fog, tn)
+                    val ix = floor(wx).toInt(); val iy = floor(wy).toInt(); val u = wx - ix; val v = wy - iy
+                    val inMan = lv == 0 && Manila.inside(wx, wy)
+                    val mt = if (inMan) manila!! else hi!!
+                    val lamp = !isFloor && Math.floorMod(ix, d.period) == 1 && Math.floorMod(iy, d.period) == 1 // a ceiling panel
+                    var l = if (inMan) 1.05 else lightAt(d, lp, wx, wy, t) * gl
+                    if (effects && !lamp) {
+                        if (ix != cellX || iy != cellY) { cellX = ix; cellY = iy; near = nearWalls(ix, iy) }
+                        l *= Shading.corner(near, u, v, if (isFloor) 0.55 else 0.4)
+                        if (!isFloor) l *= 1 + Shading.glow(wx - (floor((wx - 1.5) * d.ip + 0.5) * d.period + 1.5), wy - (floor((wy - 1.5) * d.ip + 0.5) * d.period + 1.5))
+                    }
+                    val c = Shading.sample(if (isFloor) mt.floor else if (lamp) mt.panel else mt.ceil, u, v, Shading.level(l16, xx, yy, smooth), bi, false)
+                    px[yy * W + xx] = if (isFloor) mul(c, l * fog * 0.85 * (if (water) 0.85 + 0.2 * fsin(wx * 9 + t * 1.5) * fsin(wy * 9 + t * 1.1) else 1.0), tn)
+                    else if (lamp) mul(c, l * max(fog, 0.6), tn)
+                    else mul(c, l * fog, tn)
                 }
             }
         }
@@ -575,42 +645,33 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         par(W) { b, c0, c1 ->
             val lp = bands[b]
             if (ow != null) { for (xx in c0 until c1) openCol(ow, lv, px, xx, lp, x, y, dx + plX * camX[xx], dy + plY * camX[xx], hz, vs, ch, fk, gl, t, d); return@par }
+            val wall = Wall()
             for (xx in c0 until c1) {
                 val cx = camX[xx]
-                val rx = dx + plX * cx; val ry = dy + plY * cx
-                var mapX = floor(x).toInt(); var mapY = floor(y).toInt()
-                val ddx = abs(1 / rx); val ddy = abs(1 / ry)
-                val stepX = if (rx < 0) -1 else 1; val stepY = if (ry < 0) -1 else 1
-                var sdx = if (rx < 0) (x - mapX) * ddx else (mapX + 1 - x) * ddx
-                var sdy = if (ry < 0) (y - mapY) * ddy else (mapY + 1 - y) * ddy
-                var side = 0; var n = 0
-                while (n++ < Settings.ddaSteps()) {
-                    if (sdx < sdy) { sdx += ddx; mapX += stepX; side = 0 } else { sdy += ddy; mapY += stepY; side = 1 }
-                    if (isWall(lv, mapX, mapY)) break
-                }
-                val unst = unstable(lv, mapX, mapY)
-                val wt = if (lv == 0 && Manila.inBox(mapX, mapY)) MANILA else ts
-                val perp = (if (side == 0) sdx - ddx else sdy - ddy).coerceAtLeast(0.05)
-                zb[xx] = perp
-                val hx = x + perp * rx; val hy = y + perp * ry
-                var tx = (((if (side == 0) hy else hx).let { it - floor(it) }) * 64).toInt() and 63
-                if ((side == 0 && rx > 0) || (side == 1 && ry < 0)) tx = 63 - tx
-                val br = (if (wt === MANILA) 1.05 else lightAt(d, lp, hx, hy, t) * gl) / (1 + perp * perp * fk) * (if (side == 1) 0.82 else 1.0)
-                val lineH = (H * vs / perp).toInt().coerceAtLeast(1)
-                val start = hz - lineH / 2
-                val y0 = max(0, start); val y1 = min(H - 1, start + lineH)
-                val step = 64.0 / lineH
-                var tpos = (y0 - start) * step // texture row, stepped instead of divided per pixel
-                if (unst) {
-                    for (yy in y0..y1) { // cold, wobbling texture = not solid
-                        val ty = min(63, tpos.toInt()); tpos += step
-                        val tx2 = (tx + (sin(t * 11 + yy * 0.25) * 4).toInt()) and 63
-                        val c0v = mul(wt.wall[ty * 64 + tx2], br * (0.85 + 0.3 * sin(t * 7 + xx * 0.1)), tn)
-                        px[yy * W + xx] = pack((((c0v shr 16) and 255) * 3) / 4, ((c0v shr 8) and 255) + 25, (c0v and 255) + 60)
+                castWall(lv, d, lp, x, y, dx + plX * cx, dy + plY * cx, pl, vs, fk, gl, t, hi!!.hasAlt, wall)
+                zb[xx] = wall.perp
+                val tex = when (wall.set) { 1 -> manila!!.wall; 2 -> hi.wallAlt; else -> hi.wall }
+                val lineH = wall.lineH; val top = hz - lineH / 2; val bottom = hz + lineH / 2; val perRow = 1 / lineH
+                val bi = smooth && wall.l16 == 0 // a mip that is not magnified needs no filtering
+                val k = (wall.br * 256).toInt().coerceIn(0, 640); val kr = k * tn[0]; val kg = k * tn[1]; val kb = k * tn[2]
+                for (yy in max(0, floor(top).toInt())..min(H - 1, ceil(bottom).toInt() - 1)) {
+                    var cover = 256 // how much of the pixel the wall fills, for the two at its edges
+                    if (yy < top || yy + 1 > bottom) {
+                        cover = ((min(yy + 1.0, bottom) - max(yy.toDouble(), top)) * 256).toInt().coerceIn(0, 256)
+                        if (!effects) cover = if (cover >= 128) 256 else 0
+                        if (cover == 0) continue
                     }
-                } else {
-                    val k = (br * 256).toInt().coerceIn(0, 640); val kr = k * tn[0]; val kg = k * tn[1]; val kb = k * tn[2]
-                    for (yy in y0..y1) { val ty = min(63, tpos.toInt()); tpos += step; px[yy * W + xx] = mul2(wt.wall[ty * 64 + tx], kr, kg, kb) }
+                    val v = ((yy + 0.5 - top) * perRow).coerceIn(0.0, 0.999999)
+                    val level = Shading.level(wall.l16, xx, yy, smooth)
+                    val shade = if (effects) wallShade[(v * 256).toInt()] else 256
+                    var c = if (wall.unstable) { // cold, wobbling texture = not solid
+                        val u = wall.u + (sin(t * 11 + yy * 0.25) * 4).toInt() / 64.0 // stepped on purpose: a jagged tear
+                        val streak = 1 + 0.16 * (h(yy shr 2, (t * 12).toInt(), 5151) - 0.5) // flickering rows: a clean wallpaper still tears
+                        val c0v = mul(Shading.sample(tex, u - floor(u), v, level, bi, true), wall.br * (0.85 + 0.3 * sin(t * 7 + xx * 0.1)) * streak * shade / 256, tn)
+                        pack((((c0v shr 16) and 255) * 3) / 4, ((c0v shr 8) and 255) + 25, (c0v and 255) + 60)
+                    } else mul2(Shading.sample(tex, wall.u, v, level, bi, true), (kr * shade) shr 8, (kg * shade) shr 8, (kb * shade) shr 8)
+                    if (cover < 256) c = Shading.mix(px[yy * W + xx], c, cover) or (0xFF shl 24)
+                    px[yy * W + xx] = c
                 }
             }
         }
@@ -754,35 +815,23 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
             out.put(Scene.LMP + j * Scene.LW + i, l0.at(lv, kx0 + i, ky0 + j, t), if (zonesOn) l0.zone(sp, d, kx0 + i, ky0 + j) else 1.0, 0.0, 0.0)
 
         // wall hit of every column (same DDA as render())
+        val hasAlt = hiTexOf(lv).hasAlt
         par(W) { b, c0, c1 ->
-            val lp = bands[b]
+            val lp = bands[b]; val wall = Wall()
             for (xx in c0 until c1) {
                 val cx = camX[xx]
-                val rx = dx + plX * cx; val ry = dy + plY * cx
-                var mapX = floor(x).toInt(); var mapY = floor(y).toInt()
-                val ddx = abs(1 / rx); val ddy = abs(1 / ry)
-                val stepX = if (rx < 0) -1 else 1; val stepY = if (ry < 0) -1 else 1
-                var sdx = if (rx < 0) (x - mapX) * ddx else (mapX + 1 - x) * ddx
-                var sdy = if (ry < 0) (y - mapY) * ddy else (mapY + 1 - y) * ddy
-                var side = 0; var n = 0
-                while (n++ < Settings.ddaSteps()) {
-                    if (sdx < sdy) { sdx += ddx; mapX += stepX; side = 0 } else { sdy += ddy; mapY += stepY; side = 1 }
-                    if (isWall(lv, mapX, mapY)) break
-                }
-                val unst = unstable(lv, mapX, mapY)
-                val man = lv == 0 && Manila.inBox(mapX, mapY)
-                val perp = (if (side == 0) sdx - ddx else sdy - ddy).coerceAtLeast(0.05)
-                val hx = x + perp * rx; val hy = y + perp * ry
-                var tx = (((if (side == 0) hy else hx).let { it - floor(it) }) * 64).toInt() and 63
-                if ((side == 0 && rx > 0) || (side == 1 && ry < 0)) tx = 63 - tx
-                val br = (if (man) 1.05 else lightAt(d, lp, hx, hy, t) * gl) / (1 + perp * perp * fk) * (if (side == 1) 0.82 else 1.0)
-                val lineH = (H * vs / perp).toInt().coerceAtLeast(1)
-                val k = (br * 256).toInt().coerceIn(0, 640)
+                castWall(lv, d, lp, x, y, dx + plX * cx, dy + plY * cx, pl, vs, fk, gl, t, hasAlt, wall)
+                val k = (wall.br * 256).toInt().coerceIn(0, 640)
                 val o = Scene.COL + xx * 3
-                out.put(o, perp, lineH.toDouble(), (hz - lineH / 2).toDouble(), tx.toDouble())
-                out.put(o + 1, (k * tn[0]).toDouble(), (k * tn[1]).toDouble(), (k * tn[2]).toDouble(), br)
-                out.put(o + 2, if (unst) 1.0 else 0.0, if (man) 1.0 else 0.0, 0.0, 0.0)
+                out.put(o, wall.perp, wall.lineH, hz - wall.lineH / 2, wall.u)
+                out.put(o + 1, (k * tn[0]).toDouble(), (k * tn[1]).toDouble(), (k * tn[2]).toDouble(), wall.br)
+                out.put(o + 2, if (wall.unstable) 1.0 else 0.0, wall.set.toDouble(), wall.l16.toDouble(), 0.0)
             }
+        }
+        if (Settings.effectsOn()) {
+            scanWalls(lv, x, y)
+            for ((j, row) in wallBits.withIndex())
+                out.put(Scene.WIN + j, (row and 0xFFFFFF).toDouble(), ((row shr 24) and 0xFFFFFF).toDouble(), (row shr 48).toDouble(), 0.0)
         }
 
         // sprites, far to near (the shader draws them in this order)

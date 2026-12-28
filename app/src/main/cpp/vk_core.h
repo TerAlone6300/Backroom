@@ -50,16 +50,17 @@ public:
     using FrameFill = std::function<void(void* dst, size_t bytes)>;
 
     // Scene data texture (RGBA32F, see core/Scene.kt), the level's texture array, and the CPU-drawn frame.
-    static constexpr uint32_t kDataW = 2048, kDataH = 8, kTexLayers = 8, kTexSize = 64;
+    static constexpr uint32_t kDataW = 2048, kDataH = 8, kTexLayers = 9, kTexSize = 512, kTexMips = 10;
+    static constexpr uint32_t kTexChain = 349525;   // texels of one layer with all its mips (core/HiTex.kt HI_CHAIN)
     static constexpr size_t kDataBytes = size_t(kDataW) * kDataH * 16;
-    static constexpr size_t kTexBytes = size_t(kTexLayers) * kTexSize * kTexSize * 4;
+    static constexpr size_t kTexBytes = size_t(kTexLayers) * kTexChain * 4;
     static constexpr int kViewTexel = 12;  // vec4 (view width, view height, mode): written here, not by the caller
 
     /** One frame. fillData is required. Give fillFrame for a frame the CPU drew (mode 1), fillTex when the textures changed. */
     struct FrameInput {
         std::function<void(void* dst)> fillData;   // kDataBytes
         std::function<void(void* dst)> fillFrame;  // frameW*frameH*4 bytes, 0xAARRGGBB; makes this frame mode 1
-        std::function<void(void* dst)> fillTex;    // kTexBytes: texture layers, 0xAARRGGBB
+        std::function<void(void* dst)> fillTex;    // kTexBytes: mip 0 of every texture layer, then mip 1, ...; 0xAARRGGBB
     };
 
     VkFramePresenter() = default;
@@ -142,7 +143,7 @@ private:
     bool createRenderPassAndPipeline();
     bool createDescriptors();
     bool findMemoryType(uint32_t typeBits, VkMemoryPropertyFlags want, uint32_t* out) const;
-    bool makeImage(Image& im, VkFormat fmt, uint32_t w, uint32_t h, uint32_t layers, const char* what);
+    bool makeImage(Image& im, VkFormat fmt, uint32_t w, uint32_t h, uint32_t layers, const char* what, uint32_t mips = 1);
     bool makeStaging(Staging& s, VkDeviceSize bytes, const char* what);
     bool record(const Frame& f, uint32_t imageIndex, bool upFrame, bool upTex);
 

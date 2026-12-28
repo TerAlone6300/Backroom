@@ -63,6 +63,8 @@ object Settings {
     /** Max DDA steps for wall rays. */
     /** Smooth textures, anti-aliased far ground and sun-tinted haze (open worlds with a sun). */
     fun filterOn() = quality >= Q_MED
+    /** Indoor levels: ambient occlusion, lamp-panel glow and smoothed wall edges. */
+    fun effectsOn() = quality >= Q_HIGH
     /** Light shafts and floating pollen. */
     fun atmosphereOn() = quality >= Q_HIGH
     fun ddaSteps() = when (quality) { Q_LOW -> 32; Q_MED -> 48; else -> 64 }

@@ -7,7 +7,7 @@
 
 #ifdef VULKAN
 layout(set = 0, binding = 0) uniform sampler2D uData;       // the scene data: RGBA32F, 2048 x 8
-layout(set = 0, binding = 1) uniform sampler2DArray uTex;   // the level's 64x64 textures, 8 layers
+layout(set = 0, binding = 1) uniform sampler2DArray uTex;   // the level's 512x512 textures with mips, 9 layers
 layout(set = 0, binding = 2) uniform sampler2D uFrame;      // a frame the CPU drew (open-world levels)
 layout(location = 0) out vec4 outColor;
 #define SWZ(v) (v).rgb
@@ -22,7 +22,7 @@ out vec4 outColor;
 #endif
 
 // Layout of the scene data: the same numbers as core/Scene.kt
-const int SPR = 64, GLI = 192, MAP = 256, HUDL = 288, LMP = 512, LW = 65, COL = 8192;
+const int SPR = 64, GLI = 192, MAP = 256, HUDL = 288, LMP = 512, LW = 65, COL = 8192, WIN = 4800, WIN_R = 24;
 
 vec4 D(int i) { return texelFetch(uData, ivec2(i & 2047, i >> 11), 0); }
 int imod(int a, int b) { int m = a - b * int(floor(float(a) / float(b))); return m; }   // % is undefined for negative operands
@@ -59,8 +59,67 @@ float hashd(int x, int y, int s) {   // core/Util.kt h()
     return float(n & 65535u) / 65536.0;
 }
 
-// ---- texture lookups and lighting ----
-vec3 texel(int layer, int tx, int ty) { return floor(SWZ(texelFetch(uTex, ivec3(tx, ty, layer), 0)) * 255.0 + 0.5); }
+// ---- texture lookups and lighting; the filtering, occlusion and glow are the sums of core/Shading.kt ----
+vec3 texel(int layer, int level, int tx, int ty) { return floor(SWZ(texelFetch(uTex, ivec3(tx, ty, layer), level)) * 255.0 + 0.5); }
+ivec3 mix8(ivec3 a, ivec3 b, int f) { return (a * (256 - f) + b * f) >> 8; }
+
+vec3 sampleTex(int layer, float u, float v, int level, bool filtered, bool clampV) {
+    int size = 512 >> level, mask = size - 1;
+    float fs = float(size);
+    if (!filtered) return texel(layer, level, int(u * fs) & mask, int(v * fs) & mask);
+    int uf = int(u * fs * 256.0) - 128, vf = int(v * fs * 256.0) - 128;
+    if (clampV) vf = clamp(vf, 0, mask * 256);
+    int x0 = (uf >> 8) & mask, x1 = (x0 + 1) & mask, y0 = (vf >> 8) & mask, y1 = ((vf >> 8) + 1) & mask;
+    ivec3 a = mix8(ivec3(texel(layer, level, x0, y0)), ivec3(texel(layer, level, x1, y0)), uf & 255);
+    ivec3 b = mix8(ivec3(texel(layer, level, x0, y1)), ivec3(texel(layer, level, x1, y1)), uf & 255);
+    return vec3(mix8(a, b, vf & 255));
+}
+
+int lod16(float t2) { return int(clamp(0.5 * log2(t2) - 0.3, 0.0, 8.9375) * 16.0); }
+const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+int mipLevel(int l16, int x, int y) { return (l16 + (gQuality >= 1 ? BAYER[(y & 3) * 4 + (x & 3)] : 8)) >> 4; }
+
+float dip(float d, float reach) { float t = 1.0 - d / reach; return t > 0.0 ? t * t : 0.0; }
+float nearDip(float d) { float t = 1.0 - d * (1.0 / 0.45); return t > 0.0 ? t * t : 0.0; }
+int wallBit(vec4 row, int i) { return (int(i < 24 ? row.x : (i < 48 ? row.y : row.z)) >> (i - 24 * (i / 24))) & 1; }
+int nearWalls(int cellX, int cellY) {   // Renderer.nearWalls()
+    int cx = cellX - (gBx - WIN_R), cy = cellY - (gBy - WIN_R);
+    if (cx < 1 || cy < 1 || cx >= 2 * WIN_R || cy >= 2 * WIN_R) return 0;
+    vec4 up = D(WIN + cy - 1), mid = D(WIN + cy), down = D(WIN + cy + 1);
+    return wallBit(mid, cx - 1) | (wallBit(mid, cx + 1) << 1) | (wallBit(up, cx) << 2) | (wallBit(down, cx) << 3)
+         | (wallBit(up, cx - 1) << 4) | (wallBit(up, cx + 1) << 5) | (wallBit(down, cx - 1) << 6) | (wallBit(down, cx + 1) << 7)
+         | (wallBit(mid, cx) << 8);
+}
+float corner(int near, float fx, float fy, float strength) {
+    if (near == 0) return 1.0;
+    if ((near & 256) != 0) return 1.0 - strength;
+    float w = nearDip(fx), e = nearDip(1.0 - fx), n = nearDip(fy), s = nearDip(1.0 - fy);
+    float ex = 0.0, ey = 0.0;
+    if ((near & 1) != 0) ex = w;
+    if ((near & 2) != 0 && e > ex) ex = e;
+    if ((near & 4) != 0) ey = n;
+    if ((near & 8) != 0 && s > ey) ey = s;
+    float k = (1.0 - strength * ex) * (1.0 - strength * ey);
+    if ((near & 21) == 16) k *= 1.0 - strength * w * n;
+    if ((near & 38) == 32) k *= 1.0 - strength * e * n;
+    if ((near & 73) == 64) k *= 1.0 - strength * w * s;
+    if ((near & 138) == 128) k *= 1.0 - strength * e * s;
+    return k;
+}
+float wallShade(float v) { return (1.08 - 0.16 * v) * (1.0 - 0.28 * dip(v, 0.18)) * (1.0 - 0.42 * dip(1.0 - v, 0.24)); }
+float glow(float dx, float dy) {
+    float ex = abs(dx) - 0.5, ey = abs(dy) - 0.5, d2 = 0.0;
+    if (ex > 0.0) d2 = ex * ex;
+    if (ey > 0.0) d2 += ey * ey;
+    if (d2 >= 0.5) return 0.0;
+    float t = 1.0 - 2.0 * d2;
+    return 0.3 * t * t;
+}
+// offset from the middle of the nearest lamp panel cell, worked out from the camera's cell to keep float precision
+float fromPanel(int base, float local) {
+    float m = float(imod(base - 1, int(gPeriod))) + local - 0.5;
+    return m - gPeriod * floor(m / gPeriod + 0.5);
+}
 
 // Renderer.mul(): colour * brightness * level tint, cut down like the CPU's Int maths
 vec3 mulc(vec3 c, float f, vec3 tn) {
@@ -98,34 +157,44 @@ vec3 floorCeil(int xx, int yy) {
     float lx = gFx + off.x, ly = gFy + off.y;             // position relative to the camera's cell
     float flx = floor(lx), fly = floor(ly);
     int cellX = gBx + int(flx), cellY = gBy + int(fly);
-    int tx = int((lx - flx) * 64.0) & 63, ty = int((ly - fly) * 64.0) & 63;
+    float u = lx - flx, v = ly - fly;
     bool man = gManilaOn && cellX >= gManilaX && cellX < gManilaX + 9 && cellY >= gManilaY && cellY < gManilaY + 9;
     int base = man ? 4 : 0;
+    int p = int(gPeriod);
+    bool lamp = dr < 0 && imod(cellX, p) == 1 && imod(cellY, p) == 1;
     float l = man ? 1.05 : lightAt(lx, ly, off) * gGl;
+    if (gQuality >= 2 && !lamp) {
+        l *= corner(nearWalls(cellX, cellY), u, v, dr > 0 ? 0.55 : 0.4);
+        if (dr < 0) l *= 1.0 + glow(fromPanel(gBx, lx), fromPanel(gBy, ly));
+    }
+    int l16 = lod16((rd * 2.0 * length(vec2(gPlX, gPlY)) / gW * 512.0) * (rd / abs(float(dr)) * 512.0));
+    vec3 tex = sampleTex(base + (dr > 0 ? 1 : (lamp ? 3 : 2)), u, v, mipLevel(l16, xx, yy), gQuality >= 1 && l16 == 0, false);
     if (dr > 0) {
         float wat = 1.0;
         // Low quality: skip water ripple (ALU + trig) — flat wet look still via 0.85
         if (gWater) wat = (gQuality < 1) ? 0.85 : (0.85 + 0.2 * sin((float(gBx) + lx) * 9.0 + gT * 1.5) * sin((float(gBy) + ly) * 9.0 + gT * 1.1));
-        return mulc(texel(base + 1, tx, ty), l * fog * 0.85 * wat, gTn);
+        return mulc(tex, l * fog * 0.85 * wat, gTn);
     }
-    int p = int(gPeriod);
-    if (imod(cellX, p) == 1 && imod(cellY, p) == 1) return mulc(texel(base + 3, tx, ty), l * max(fog, 0.6), gTn);
-    return mulc(texel(base + 2, tx, ty), l * fog, gTn);
+    return mulc(tex, l * (lamp ? max(fog, 0.6) : fog), gTn);
 }
 
-// ---- a wall pixel; A = (distance, line height, top row, texture column), B = (kr, kg, kb, brightness), C = (unstable, manila) ----
+// ---- a wall pixel; A = (distance, line height, top edge, u), B = (kr, kg, kb, brightness), C = (unstable, texture set, mip level in 16ths) ----
 vec3 wallPixel(int xx, int yy, vec4 A, vec4 B, vec4 C) {
-    int lineH = int(A.y), start = int(A.z), tx = int(A.w);
-    int ty = min(63, int(float(yy - start) * (64.0 / float(lineH))));
-    int base = C.y > 0.5 ? 4 : 0;
+    int set = int(C.y), l16 = int(C.z);
+    int layer = set == 1 ? 4 : (set == 2 ? 8 : 0);      // the level's wall, the Manila Room's, the level's other wallpaper
+    float v = clamp((float(yy) + 0.5 - A.z) / A.y, 0.0, 0.999999);
+    int level = mipLevel(l16, xx, yy);
+    bool filtered = gQuality >= 1 && l16 == 0;
+    int shade = gQuality >= 2 ? int(wallShade((floor(v * 256.0) + 0.5) / 256.0) * 256.0) : 256;
     if (C.x > 0.5) {   // an unstable wall wobbles and turns pale blue
         // Low quality: fixed pale-blue unstable look, no per-pixel sin wobble
-        int tx2 = (gQuality < 1) ? tx : ((tx + int(sin(gT * 11.0 + float(yy) * 0.25) * 4.0)) & 63);
-        float brw = (gQuality < 1) ? B.w * 0.95 : (B.w * (0.85 + 0.3 * sin(gT * 7.0 + float(xx) * 0.1)));
-        vec3 c0 = mulc(texel(base, tx2, ty), brw, gTn);
+        float u = (gQuality < 1) ? A.w : fract(A.w + float(int(sin(gT * 11.0 + float(yy) * 0.25) * 4.0)) / 64.0);
+        float brw = (gQuality < 1) ? B.w * 0.95 : (B.w * (0.85 + 0.3 * sin(gT * 7.0 + float(xx) * 0.1)) * (1.0 + 0.16 * (hashd(yy >> 2, int(gT * 12.0), 5151) - 0.5)));
+        vec3 c0 = mulc(sampleTex(layer, u, v, level, filtered, true), brw * float(shade) / 256.0, gTn);
         return clamp(vec3(floor(c0.r * 3.0 / 4.0), c0.g + 25.0, c0.b + 60.0), 0.0, 255.0);
     }
-    return min(floor(texel(base, tx, ty) * B.xyz / 65536.0), 255.0);
+    ivec3 k = (ivec3(B.xyz) * shade) >> 8;
+    return min(floor(sampleTex(layer, A.w, v, level, filtered, true) * vec3(k) / 65536.0), 255.0);
 }
 
 // ---- sprites: the same shapes as Renderer.sprite(); the result is a colour (0..255) and 1.0, or 0 for "see-through" ----
@@ -368,10 +437,15 @@ void main() {
     int sx = imod(xs - rowShift(ys), W);               // the pixel this one shows after the row shifts
     int o = COL + sx * 3;
     vec4 A = D(o);
-    int start = int(A.z), lineH = int(A.y);
+    // how much of the pixel the wall fills (in 256ths): blended at its top and bottom edges on High
+    int cover = int(clamp(min(float(ys) + 1.0, A.z + A.y) - max(float(ys), A.z), 0.0, 1.0) * 256.0);
+    if (gQuality < 2) cover = cover >= 128 ? 256 : 0;
     vec3 col;
-    if (ys >= max(0, start) && ys <= min(H - 1, start + lineH)) col = wallPixel(sx, ys, A, D(o + 1), D(o + 2));
-    else col = floorCeil(sx, ys);
+    if (cover >= 256) col = wallPixel(sx, ys, A, D(o + 1), D(o + 2));
+    else {
+        col = floorCeil(sx, ys);
+        if (cover > 0) col = floor((col * float(256 - cover) + wallPixel(sx, ys, A, D(o + 1), D(o + 2)) * float(cover)) / 256.0);
+    }
     col = withSprites(col, sx, ys, A.x);
     col = post(col, sx, ys);
     col = hud(col, xs, ys);

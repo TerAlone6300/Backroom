@@ -28,6 +28,8 @@ interface LevelSpec {
     fun wall(x: Int, y: Int): Boolean
     /** Paint the 64x64 wall, floor, ceiling and lamp-panel textures. */
     fun textures(t: TexSet)
+    /** Images in assets/textures/ (512x512 PNG) that replace the painted wall above its skirting board: the first is the usual one, a second is used in some rooms. */
+    val wallpapers: List<String> get() = emptyList()
     /** True where the long-hallway overlay must leave the maze alone. */
     fun keepsMaze(x: Int, y: Int): Boolean = false
     /** Levels with blackout zones set this and answer how lit the lamp cell around (x, y) is: 1 = normal, less = dark. */

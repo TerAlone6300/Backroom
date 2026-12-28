@@ -5,5 +5,5 @@
 set -e
 cd "$(dirname "$0")"
 CPP=../../app/src/main/cpp
-g++ -O2 -std=c++17 -Wall -Wextra -Wno-missing-field-initializers -I"$CPP" vk-scene-test.cpp "$CPP/vk_core.cpp" -lX11 -ldl -o vk-scene-test
+g++ -O2 -std=c++17 -Wall -Wextra -Wno-missing-field-initializers -I"$CPP" vk-scene-test.cpp "$CPP/vk_core.cpp" "$CPP/vk_mesh.cpp" -lX11 -ldl -o vk-scene-test
 if [ -z "$DISPLAY" ]; then exec xvfb-run -a -s "-screen 0 1920x1080x24" ./vk-scene-test "$@"; else exec ./vk-scene-test "$@"; fi
