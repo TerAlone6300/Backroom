@@ -15,6 +15,7 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
     private var grain = 1234567
     private var frame = 0
     private var spec: LevelSpec = Level00Threshold; private var zonesOn = false
+    private var smoothLight = false // High quality, indoor levels
     private var lpx = 0.0; private var lpy = 0.0; private var lant = 0.0; private var pres = 0.0
     private val nt = max(1, threads)
     /** Optional asset reader so .bbmodel files (e.g. Almond Water) can be loaded from Android assets or desktop resources. */
@@ -37,6 +38,16 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
             zx = x; zy = y; zv = sp.darkness((x * d.period + d.lamp0).toInt(), (y * d.period + d.lamp0).toInt()); return zv
         }
         val hmx = IntArray(8); val hmy = IntArray(8); val hsd = IntArray(8); val hht = IntArray(8); val hpp = DoubleArray(8) // wall hits along one city ray
+        // smooth lighting: flicker and blackout factor of the four lamps (x, y) .. (x + 1, y + 1) round the last point
+        var qf = -1; var qx = 0; var qy = 0; val ql = DoubleArray(4); val qz = DoubleArray(4)
+        fun around(sp: LevelSpec, d: LevelDef, x: Int, y: Int, t: Double, zones: Boolean) {
+            if (qf == frame && x == qx && y == qy) return
+            qf = frame; qx = x; qy = y
+            for (i in 0..3) {
+                val ax = x + (i and 1); val ay = y + (i shr 1)
+                ql[i] = at(d.id, ax, ay, t); qz[i] = if (zones) zone(sp, d, ax, ay) else 1.0
+            }
+        }
         fun at(lv: Int, x: Int, y: Int, t: Double): Double {
             if (mf == frame && x == mx && y == my) return mv // neighbouring pixels almost always share the lamp
             val i = ((x * 73856093) xor (y * 19349663)) and 255
@@ -204,7 +215,7 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         u[32] = d.lamp0.toFloat(); u[33] = d.ip.toFloat(); u[34] = d.falloff.toFloat(); u[35] = d.ambient.toFloat()
         u[38] = lampMode.toFloat(); u[39] = d.lantern.toFloat(); u[40] = d.period.toFloat(); u[41] = at.maskBase.toFloat(); u[42] = t.toFloat()
         if (lampMode > 0) { // flicker (and the stutter near entities) of the lamps round the player, worked out here: a shader cannot
-            this.spec = spec; zonesOn = false; for (b in bands) b.zx = Int.MIN_VALUE
+            this.spec = spec; zonesOn = false; smoothLight = false; for (b in bands) b.zx = Int.MIN_VALUE
             frame++; lpx = x; lpy = y; lant = d.lantern; pres = g.presence
             val kx0 = floor((x - d.lamp0) * d.ip + 0.5).toInt() - MeshFrame.LAMP_R; val ky0 = floor((y - d.lamp0) * d.ip + 0.5).toInt() - MeshFrame.LAMP_R
             u[36] = kx0.toFloat(); u[37] = ky0.toFloat()
@@ -394,7 +405,18 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         val p = d.period
         val kx = floor((wx - d.lamp0) * d.ip + 0.5).toInt(); val ky = floor((wy - d.lamp0) * d.ip + 0.5).toInt()
         val ddx = wx - (kx * p + d.lamp0); val ddy = wy - (ky * p + d.lamp0)
-        val lamp = (d.ambient + lp.at(d.id, kx, ky, t) / (1 + (ddx * ddx + ddy * ddy) * d.falloff)) * (if (zonesOn) lp.zone(spec, d, kx, ky) else 1.0)
+        val fall = 1 + (ddx * ddx + ddy * ddy) * d.falloff
+        val lamp = if (smoothLight) {
+            // blend what the four surrounding lamps are doing, so dead lamps and blackouts fade instead of ending in a hard edge
+            val gx = (wx - d.lamp0) * d.ip; val gy = (wy - d.lamp0) * d.ip
+            val x0 = floor(gx).toInt(); val y0 = floor(gy).toInt()
+            var bx = gx - x0; bx *= bx * (3 - 2 * bx); var by = gy - y0; by *= by * (3 - 2 * by)
+            lp.around(spec, d, x0, y0, t, zonesOn)
+            val l = lp.ql; val z = lp.qz
+            val top = l[0] + (l[1] - l[0]) * bx; val bottom = l[2] + (l[3] - l[2]) * bx
+            val ztop = z[0] + (z[1] - z[0]) * bx; val zbottom = z[2] + (z[3] - z[2]) * bx
+            (d.ambient + (top + (bottom - top) * by) / fall) * (ztop + (zbottom - ztop) * by)
+        } else (d.ambient + lp.at(d.id, kx, ky, t) / fall) * (if (zonesOn) lp.zone(spec, d, kx, ky) else 1.0)
         return if (lant > 0.0) lamp + lant / (1 + (sq(wx - lpx) + sq(wy - lpy)) * 0.35) else lamp
     }
 
@@ -578,7 +600,7 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
     fun render(px: IntArray, g: Game, t: Double, others: Collection<DoubleArray>, hud: Boolean = true, skins: Map<Int, RemotePlayerSkin> = emptyMap()) {
         val lv = g.level; val d = levelDef(lv); val ts = texOf(lv); val tn = d.tint
         val x = g.x; val y = g.y; val a = g.a
-        spec = levelSpec(lv); zonesOn = spec.zones; for (b in bands) b.zx = Int.MIN_VALUE
+        spec = levelSpec(lv); zonesOn = spec.zones; smoothLight = Settings.effectsOn() && spec.world == null; for (b in bands) b.zx = Int.MIN_VALUE
         frame++; lpx = x; lpy = y; lant = d.lantern; pres = g.presence
         val hz = horizon(g)
         val gl = if (sin(t * 2.7) * sin(t * 13.1) > 0.985) 0.75 else 1.0 // very rare, mild global flicker
@@ -832,7 +854,7 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         if (sp.world != null) return false
         val d = sp.def; val tn = d.tint
         val x = g.x; val y = g.y; val a = g.a
-        spec = sp; zonesOn = sp.zones; for (b in bands) b.zx = Int.MIN_VALUE
+        spec = sp; zonesOn = sp.zones; smoothLight = Settings.effectsOn(); for (b in bands) b.zx = Int.MIN_VALUE
         frame++; lpx = x; lpy = y; lant = d.lantern; pres = g.presence
         val hz = horizon(g)
         val gl = if (sin(t * 2.7) * sin(t * 13.1) > 0.985) 0.75 else 1.0

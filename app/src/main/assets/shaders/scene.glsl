@@ -141,6 +141,13 @@ float lightAt(float lx, float ly, vec2 off) {
     float ddx = float(gBx - kx * p) + lx - gLamp0;
     float ddy = float(gBy - ky * p) + ly - gLamp0;
     vec2 lz = lampTex(kx, ky);
+    if (gQuality >= 2) {   // smooth lighting: blend the four surrounding lamps
+        float gx = (float(gBx) - gLamp0 + lx) * gIp, gy = (float(gBy) - gLamp0 + ly) * gIp;
+        int x0 = int(floor(gx)), y0 = int(floor(gy));
+        float bx = gx - float(x0), by = gy - float(y0);
+        bx = bx * bx * (3.0 - 2.0 * bx); by = by * by * (3.0 - 2.0 * by);
+        lz = mix(mix(lampTex(x0, y0), lampTex(x0 + 1, y0), bx), mix(lampTex(x0, y0 + 1), lampTex(x0 + 1, y0 + 1), bx), by);
+    }
     float lamp = (gAmbient + lz.x / (1.0 + (ddx * ddx + ddy * ddy) * gFalloff)) * (gZones ? lz.y : 1.0);
     if (gLantern > 0.0) lamp += gLantern / (1.0 + (off.x * off.x + off.y * off.y) * 0.35);
     return lamp;
