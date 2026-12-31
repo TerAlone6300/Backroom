@@ -21,8 +21,8 @@ object Scene {
     const val COL = 8192                   // 3 vec4 per screen column: wall hit
     /** The walls round the camera, for ambient occlusion: 2 * WIN_R + 1 rows of as many bits, 24 bits per float. */
     const val WIN = 4800; const val WIN_R = 24
-    /** Texture layers: 0 wall, 1 floor, 2 ceiling, 3 lamp panel of the level, 4..7 the same for the Manila Room, 8 the level's second wallpaper. Level 378 has its five arrow walls in 4..8 instead. */
-    const val TEX_LAYERS = 9
+    /** Texture layers: 0 wall, 1 floor, 2 ceiling, 3 lamp panel of the level, 4..7 the same for the Manila Room, 8 the level's second wallpaper. Level 378 has its five arrow walls in 4..8 instead. 9: the Frowner's face (with alpha). */
+    const val TEX_LAYERS = 10
     const val TEX_SIZE = HI_SIZE
     const val TEX_MIPS = HI_MIPS
 }
@@ -51,7 +51,7 @@ class SceneData {
         if (texLevel == lv) return
         val hi = hiTexOf(lv); val man = hiTexOf(MANILA_TEX)
         val rest = if (hi.arrows.isEmpty()) listOf(man.wall, man.floor, man.ceil, man.panel, hi.wallAlt) else hi.arrows
-        val layers = listOf(hi.wall, hi.floor, hi.ceil, hi.panel) + rest
+        val layers = listOf(hi.wall, hi.floor, hi.ceil, hi.panel) + rest + frownerFace
         var at = 0
         for (m in 0 until Scene.TEX_MIPS) for (t in layers) { System.arraycopy(t.mip[m], 0, tex, at, t.mip[m].size); at += t.mip[m].size }
         texLevel = lv; texSerial++

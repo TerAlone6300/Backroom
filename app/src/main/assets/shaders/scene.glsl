@@ -349,19 +349,22 @@ vec4 sprite(int type, float u, float v, float dim, bool fr) {
         if (sq((u + 0.82) / 0.07) + sq((v - 0.33) / 0.07) < 1.0) return fr ? PC(120.0, 255.0, 150.0) : PC(255.0, 50.0, 30.0);
         return (body || head || legs) ? SC(16.0, 14.0, 10.0, dim) : vec4(0.0);
     }
-    if (type == 12) {  // frowner
-        float fc = 0.53 - 0.07 * (1.0 - sq(u / 0.62));
-        bool face = sq((abs(u) - 0.34) / 0.13) + sq((v - 0.34) / 0.03) < 1.0 || (abs(u) < 0.6 && abs(v - fc) < 0.022);
-        if (face) return PC(205.0, 232.0, 255.0);
-        if (sq(u / 0.88) + sq((v - 0.42) / 0.24) < 1.0) return PC(8.0, 10.0, 14.0);
-        return vec4(0.0);
-    }
     // smiler (2)
     float yc = 0.47 + 0.06 * (1.0 - sq(u / 0.62));
     bool glow = sq((abs(u) - 0.34) / 0.16) + sq((v - 0.34) / 0.03) < 1.0 || (abs(u) < 0.62 && abs(v - yc) < 0.022);
     if (glow) return fr ? PC(190.0, 255.0, 200.0) : PC(255.0, 250.0, 215.0);
     if (sq(u / 0.88) + sq((v - 0.4) / 0.22) < 1.0) return PC(26.0, 22.0, 20.0);
     return vec4(0.0);
+}
+
+// the Frowner is a picture (texture layer 9) and it glows; Renderer.face()
+vec4 face(float u, float v, int sh) {
+    int mip = 0;
+    while (mip < 9 && (512 >> mip) * 2 > sh * 3) mip++;
+    int size = 512 >> mip;
+    ivec2 p = clamp(ivec2(int((u + 1.0) / 2.0 * float(size)), int(v * float(size))), ivec2(0), ivec2(size - 1));
+    vec4 t = texelFetch(uTex, ivec3(p, 9), mip);
+    return t.a * 255.0 > 127.5 ? vec4(floor(SWZ(t) * 255.0 + 0.5), 1.0) : vec4(0.0);
 }
 
 vec3 withSprites(vec3 col, int xx, int yy, float perp) {
@@ -374,7 +377,8 @@ vec3 withSprites(vec3 col, int xx, int yy, float perp) {
         if (xx < sx - sw / 2 || xx > sx + sw / 2) continue;
         vec4 b = D(SPR + 2 * i + 1);                   // type, dim, friendly, depth
         if (b.w >= perp) continue;                     // a wall is in front
-        vec4 s = sprite(int(b.x), float(xx - sx) / (float(sw) / 2.0), float(yy - top) / float(sh), b.y, b.z > 0.5);
+        float u = float(xx - sx) / (float(sw) / 2.0), v = float(yy - top) / float(sh);
+        vec4 s = int(b.x) == 12 ? face(u, v, sh) : sprite(int(b.x), u, v, b.y, b.z > 0.5);
         if (s.a > 0.5) col = s.rgb;
     }
     return col;

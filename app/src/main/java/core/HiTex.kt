@@ -9,7 +9,7 @@ const val HI_CHAIN = 349525     // texels of one texture with all its mips
 const val MANILA_TEX = Int.MIN_VALUE   // hiTexOf() key of the Manila Room
 
 /** A square texture with its mip chain: level l is (HI_SIZE shr l) texels wide. */
-class MipTex(base: IntArray) {
+class MipTex(base: IntArray, cutout: Boolean = false) { // cutout: keeps alpha (a sprite)
     val mip: Array<IntArray>
     init {
         val levels = arrayListOf(base); var s = HI_SIZE
@@ -18,7 +18,11 @@ class MipTex(base: IntArray) {
             levels.add(IntArray(n * n) { i ->
                 val o = (i / n) * 2 * w + (i % n) * 2
                 val a = p[o]; val b = p[o + 1]; val c = p[o + w]; val d = p[o + w + 1]
-                pack(((a shr 16 and 255) + (b shr 16 and 255) + (c shr 16 and 255) + (d shr 16 and 255) + 2) shr 2,
+                if (cutout) { // average colour by how solid each texel is, so clear ones leave no fringe
+                    var al = 0; var r = 0; var g = 0; var bl = 0
+                    for (t in intArrayOf(a, b, c, d)) { val k = t ushr 24; al += k; r += (t shr 16 and 255) * k; g += (t shr 8 and 255) * k; bl += (t and 255) * k }
+                    if (al == 0) 0 else (((al + 2) / 4) shl 24) or (((r + al / 2) / al) shl 16) or (((g + al / 2) / al) shl 8) or ((bl + al / 2) / al)
+                } else pack(((a shr 16 and 255) + (b shr 16 and 255) + (c shr 16 and 255) + (d shr 16 and 255) + 2) shr 2,
                     ((a shr 8 and 255) + (b shr 8 and 255) + (c shr 8 and 255) + (d shr 8 and 255) + 2) shr 2,
                     ((a and 255) + (b and 255) + (c and 255) + (d and 255) + 2) shr 2)
             })
@@ -71,6 +75,15 @@ private fun buildHi(lv: Int): HiTex {
         MipTex(upscale(set.floor, 0.16, seed + 2)), MipTex(upscale(set.ceil, 0.06, seed + 4)), MipTex(upscale(set.panel, 0.02, seed + 6)),
         if (lv == LV_FLOODED) List(Arrows.KINDS) { MipTex(Arrows.paintOn(plain, it)) } else emptyList())
 }
+
+/** The Frowner's face (models/texture/frowner.png, clear around the eyes and mouth); empty if it cannot be read. */
+val frownerFace: MipTex by lazy {
+    val png = runCatching { I18n.reader("models/texture/frowner.png")?.use { BbModel.decodePngRgba(it.readBytes()) } }.getOrNull()
+    MipTex(if (png != null && png.first == HI_SIZE && png.second == HI_SIZE) png.third else IntArray(HI_SIZE * HI_SIZE), cutout = true)
+}
+
+/** The mip of a sprite texture that suits a sprite [height] pixels tall. */
+fun spriteMip(height: Int): Int { var m = 0; while (m < HI_MIPS - 1 && (HI_SIZE shr m) * 2 > height * 3) m++; return m }
 
 /** About 6 MB a level, so only the few used last are kept. */
 private val recent = object : LinkedHashMap<Int, HiTex>(8, 0.75f, true) {

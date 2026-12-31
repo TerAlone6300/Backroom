@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Levels
-- **Level 378: The Flooded Complex.** Unlit flooded rooms and corridors (no ambient light, no music, no ambient sound) with rippling water, larger waves now and then, and Frowners that only watch. Reach it from Level 37 by walking into a patch of black water, or by standing still for 45 seconds. Arrows painted on the walls lead out: blue to Level 37, green with a flower to Level 414. Never follow the red ones. Arrows to Levels 186 and 588 will appear when those levels are added.
+- **Level 378: The Flooded Complex.** Unlit flooded rooms and corridors (no ambient light, no music, no ambient sound) with rippling water, larger waves now and then, and Frowners (a glowing face) that only watch. Reach it from Level 37 by walking into a patch of black water, or by standing still for 45 seconds. Arrows painted on the walls lead out: blue to Level 37, green with a flower to Level 414. Never follow the red ones. Arrows to Levels 186 and 588 will appear when those levels are added.
 - Level 37 has dark patches and still water.
 
 ### Fixes

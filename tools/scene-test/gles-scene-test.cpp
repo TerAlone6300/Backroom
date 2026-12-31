@@ -56,7 +56,7 @@ int main(int argc, char** argv) {
     glUseProgram(prog);
     glUniform1i(glGetUniformLocation(prog, "uData"), 0); glUniform1i(glGetUniformLocation(prog, "uTex"), 1); glUniform1i(glGetUniformLocation(prog, "uFrame"), 2);
 
-    const int DW = 2048, DH = 8, TL = 9, TS = 512, TM = 10, CHAIN = 349525;
+    const int DW = 2048, DH = 8, TL = 10, TS = 512, TM = 10, CHAIN = 349525;
     GLuint t[3]; glGenTextures(3, t);
     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, t[0]);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, DW, DH, 0, GL_RGBA, GL_FLOAT, nullptr);

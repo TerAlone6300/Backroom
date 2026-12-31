@@ -50,7 +50,7 @@ public:
     using FrameFill = std::function<void(void* dst, size_t bytes)>;
 
     // Scene data texture (RGBA32F, see core/Scene.kt), the level's texture array, and the CPU-drawn frame.
-    static constexpr uint32_t kDataW = 2048, kDataH = 8, kTexLayers = 9, kTexSize = 512, kTexMips = 10;
+    static constexpr uint32_t kDataW = 2048, kDataH = 8, kTexLayers = 10, kTexSize = 512, kTexMips = 10;
     static constexpr uint32_t kTexChain = 349525;   // texels of one layer with all its mips (core/HiTex.kt HI_CHAIN)
     static constexpr size_t kDataBytes = size_t(kDataW) * kDataH * 16;
     static constexpr size_t kTexBytes = size_t(kTexLayers) * kTexChain * 4;

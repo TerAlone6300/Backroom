@@ -447,6 +447,14 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         for (yy in y0 until y0 + hh) for (xx in x0 until x0 + w) put(px, xx, yy, col, a)
     }
 
+    /** The Frowner is a picture, and it glows: no dimming. */
+    private fun face(u: Double, v: Double, mip: Int): Int {
+        val size = HI_SIZE shr mip
+        val tx = (((u + 1) / 2) * size).toInt().coerceIn(0, size - 1); val ty = (v * size).toInt().coerceIn(0, size - 1)
+        val c = frownerFace.mip[mip][ty * size + tx]
+        return if (c ushr 24 >= 128) c or (255 shl 24) else 0
+    }
+
     /** Sprite shapes in (u,v) space; u in -1..1 across, v in 0..1 top to bottom. 0 = transparent. */
     private val IVLANIA_FLOWERS = arrayOf(intArrayOf(160, 112, 214), intArrayOf(214, 50, 80), intArrayOf(250, 210, 50), intArrayOf(250, 190, 205), intArrayOf(240, 90, 120), intArrayOf(250, 225, 60), intArrayOf(134, 86, 196), intArrayOf(96, 120, 232))
     private fun sprite(type: Int, u: Double, v: Double, dim: Double, fr: Boolean = false): Int { // fr = friendly (Explore): green eyes, soft glow
@@ -478,11 +486,6 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
                 else if (type == 8) { if (v < 0.17) sc(18, 16, 20, dim) else sc(72, 72, 84, dim) } // Cultist: grey hooded robe, dark where the face should be
                 else if (type == 0 && v in 0.075..0.10 && abs(abs(u) - 0.17) < 0.07) pack(255, 255, 225)
                 else if (fr && type == 3 && v in 0.075..0.10 && abs(abs(u) - 0.17) < 0.07) pack(130, 255, 160) else dark
-            }
-            E_FROWNER -> { // Frowner: cold eyes and a turned-down mouth in a patch of black
-                val fc = 0.53 - 0.07 * (1 - sq(u / 0.62))
-                if (sq((abs(u) - 0.34) / 0.13) + sq((v - 0.34) / 0.03) < 1 || (abs(u) < 0.6 && abs(v - fc) < 0.022)) pack(205, 232, 255)
-                else if (sq(u / 0.88) + sq((v - 0.42) / 0.24) < 1) pack(8, 10, 14) else 0
             }
             5 -> { // Deathmoth: a big pale moth, a skull-like mark on each wing
                 val body = abs(u) < 0.1 && v in 0.15..0.85
@@ -781,17 +784,18 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
                     continue
                 }
             }
-            val hk = when (type) { 1 -> 0.6; 5 -> 0.3; 6 -> 0.85; 7 -> 0.95; 9 -> 1.05; 10 -> 0.3; S_RATION -> 0.2; S_WATER -> 0.26; S_LAMP -> 1.7; S_VINE -> 0.95; S_GATE -> 1.0; S_CUBE -> 0.6; in S_FLOWER..S_FLOWER + 4 -> 0.5; else -> 0.9 }
-            val wk = when (type) { 1 -> 1.7; 2 -> 0.5; 5 -> 1.6; 6 -> 1.25; 7 -> 0.45; 9 -> 0.55; 10 -> 2.0; S_RATION -> 0.9; S_WATER -> 0.55; S_LAMP -> 0.25; S_VINE -> 0.5; S_GATE -> 0.8; S_CUBE -> 1.0; in S_FLOWER..S_FLOWER + 4 -> 1.1; else -> 0.42 }
+            val hk = when (type) { 1 -> 0.6; 5 -> 0.3; 6 -> 0.85; 7 -> 0.95; 9 -> 1.05; 10 -> 0.3; S_RATION -> 0.2; S_WATER -> 0.26; S_LAMP -> 1.7; S_VINE -> 0.95; S_GATE -> 1.0; S_CUBE -> 0.6; E_FROWNER -> 0.55; in S_FLOWER..S_FLOWER + 4 -> 0.5; else -> 0.9 }
+            val wk = when (type) { 1 -> 1.7; 2 -> 0.5; 5 -> 1.6; 6 -> 1.25; 7 -> 0.45; 9 -> 0.55; 10 -> 2.0; S_RATION -> 0.9; S_WATER -> 0.55; S_LAMP -> 0.25; S_VINE -> 0.5; S_GATE -> 0.8; S_CUBE -> 1.0; E_FROWNER -> 1.0; in S_FLOWER..S_FLOWER + 4 -> 1.1; else -> 0.42 }
             val sh = (full * hk).toInt().coerceAtLeast(2)
             val sw = (sh * wk).toInt().coerceAtLeast(2)
-            val bottom = hz + (full * ch).toInt() - (when (type) { E_DEATHMOTH -> (full * 0.3).toInt(); S_CUBE -> (full * 0.6).toInt(); else -> 0 }); val top = bottom - sh // moths and the cube float
+            val bottom = hz + (full * ch).toInt() - (when (type) { E_DEATHMOTH -> (full * 0.3).toInt(); S_CUBE -> (full * 0.6).toInt(); E_FROWNER -> (full * 0.25).toInt(); else -> 0 }); val top = bottom - sh // moths and the cube float
             val dim = (0.55 + 0.45 / (1 + ty * 0.3)).let { if (type in 20..49) max(0.85, it) else if (o.size > 3 && o[3] == 1.0) it * 0.6 else it } // supplies stay easy to spot; ghosts are dim
             for (col in max(0, sx - sw / 2)..min(W - 1, sx + sw / 2)) {
                 if (ty >= zb[col]) continue
                 val u = (col - sx) / (sw / 2.0)
                 for (row in max(0, top)..min(H - 1, bottom)) {
-                    val c = sprite(type, u, (row - top).toDouble() / sh, dim, o.size > 3 && o[3] == 2.0)
+                    val v = (row - top).toDouble() / sh
+                    val c = if (type == E_FROWNER) face(u, v, spriteMip(sh)) else sprite(type, u, v, dim, o.size > 3 && o[3] == 2.0)
                     if (c != 0) px[row * W + col] = c
                 }
             }
@@ -919,11 +923,11 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
             val tx = inv * (dy * rx - dx * ry); val ty = inv * (-plY * rx + plX * ry)
             if (ty <= 0.2) continue
             val sx = (W / 2 * (1 + tx / ty)).toInt(); val full = H * vs / ty
-            val hk = when (type) { 1 -> 0.6; 5 -> 0.3; 6 -> 0.85; 7 -> 0.95; 9 -> 1.05; 10 -> 0.3; S_RATION -> 0.2; S_WATER -> 0.26; S_LAMP -> 1.7; S_VINE -> 0.95; S_GATE -> 1.0; S_CUBE -> 0.6; in S_FLOWER..S_FLOWER + 4 -> 0.5; else -> 0.9 }
-            val wk = when (type) { 1 -> 1.7; 2 -> 0.5; 5 -> 1.6; 6 -> 1.25; 7 -> 0.45; 9 -> 0.55; 10 -> 2.0; S_RATION -> 0.9; S_WATER -> 0.55; S_LAMP -> 0.25; S_VINE -> 0.5; S_GATE -> 0.8; S_CUBE -> 1.0; in S_FLOWER..S_FLOWER + 4 -> 1.1; else -> 0.42 }
+            val hk = when (type) { 1 -> 0.6; 5 -> 0.3; 6 -> 0.85; 7 -> 0.95; 9 -> 1.05; 10 -> 0.3; S_RATION -> 0.2; S_WATER -> 0.26; S_LAMP -> 1.7; S_VINE -> 0.95; S_GATE -> 1.0; S_CUBE -> 0.6; E_FROWNER -> 0.55; in S_FLOWER..S_FLOWER + 4 -> 0.5; else -> 0.9 }
+            val wk = when (type) { 1 -> 1.7; 2 -> 0.5; 5 -> 1.6; 6 -> 1.25; 7 -> 0.45; 9 -> 0.55; 10 -> 2.0; S_RATION -> 0.9; S_WATER -> 0.55; S_LAMP -> 0.25; S_VINE -> 0.5; S_GATE -> 0.8; S_CUBE -> 1.0; E_FROWNER -> 1.0; in S_FLOWER..S_FLOWER + 4 -> 1.1; else -> 0.42 }
             val sh = (full * hk).toInt().coerceAtLeast(2)
             val sw = (sh * wk).toInt().coerceAtLeast(2)
-            val bottom = hz + (full * g.camH).toInt() - (when (type) { E_DEATHMOTH -> (full * 0.3).toInt(); S_CUBE -> (full * 0.6).toInt(); else -> 0 }); val top = bottom - sh // moths and the cube float
+            val bottom = hz + (full * g.camH).toInt() - (when (type) { E_DEATHMOTH -> (full * 0.3).toInt(); S_CUBE -> (full * 0.6).toInt(); E_FROWNER -> (full * 0.25).toInt(); else -> 0 }); val top = bottom - sh // moths and the cube float
             val dim = (0.55 + 0.45 / (1 + ty * 0.3)).let { if (type in 20..49) max(0.85, it) else if (o.size > 3 && o[3] == 1.0) it * 0.6 else it }
             boxes.add(doubleArrayOf(sx.toDouble(), sw.toDouble(), top.toDouble(), sh.toDouble(), type.toDouble(), dim, if (o.size > 3 && o[3] == 2.0) 1.0 else 0.0, ty))
         }
