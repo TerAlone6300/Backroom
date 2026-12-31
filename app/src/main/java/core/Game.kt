@@ -36,6 +36,9 @@ class Game {
     private var trialT = 0.0; private var warnTrial = false; private var warnReworked = false
     private var warnHungry = false; private var warnHallu = false; private var warnJerry = false
     private val roomsDone = HashSet<Long>(); private var roomT = 0.0
+    private var meditT = 0.0; private var darkT = 0.0   // Level 37: the two ways down to Level 378
+    private var exitTo = -1                             // Level 378: where the arrow wall being pushed into leads; -1 = none
+    private var warnRed = false
     var notice = ""; @Volatile var noticeT = 0.0; var deathMsg = "notice.you_were_caught"
     fun say(s: String) { notice = s; noticeT = 3.5 }
     init { enter(0) }
@@ -43,7 +46,7 @@ class Game {
     /** Unlock a level for the drawer, unless Explore is set to not save the levels you pass through. */
     private fun remember(lv: Int) { if (!Settings.explore || ExploreRules.SAVE_VISITED_LEVELS) Progress.unlock(lv) }
     private fun cellKey(x: Int, y: Int) = (x.toLong() shl 32) xor (y.toLong() and 0xFFFFFFFFL)
-    private fun resetLevelState() { taken.clear(); scanX = Int.MIN_VALUE; supplies = emptyList(); garden = emptyList(); wishT = 0.0; Hortus.path = null; ghosts.clear(); halluc = 0.0; lobbyT = 0.0; ghostCd = 4.0; warnHallu = false; warnJerry = false; roomsDone.clear(); roomT = 0.0; trialT = 0.0; warnTrial = false; warnReworked = false; warnGrave = false; stage = 0; slipT = 0.0; camH = 0.5 }
+    private fun resetLevelState() { taken.clear(); scanX = Int.MIN_VALUE; supplies = emptyList(); garden = emptyList(); wishT = 0.0; Hortus.path = null; ghosts.clear(); halluc = 0.0; lobbyT = 0.0; ghostCd = 4.0; warnHallu = false; warnJerry = false; roomsDone.clear(); roomT = 0.0; trialT = 0.0; warnTrial = false; warnReworked = false; warnGrave = false; meditT = 0.0; darkT = 0.0; exitTo = -1; warnRed = false; stage = 0; slipT = 0.0; camH = 0.5 }
     /** Supplies within 13 cells (redone whenever you change cell); what the renderer draws and what you can pick up. */
     private fun rescan(cx: Int, cy: Int) {
         scanX = cx; scanY = cy
@@ -256,11 +259,15 @@ class Game {
                 val cx = floor(x + mxn / ml * 0.34).toInt(); val cy = floor(y + myn / ml * 0.34).toInt()
                 val k = noclipIndex(level, cx, cy)
                 pushing = k >= 0
-                if (pushing) ncK = k
+                if (pushing) { ncK = k; exitTo = -1 }
+                else if (level == LV_FLOODED) { // the wall an arrow trail ends at (not a red one: you never get that far)
+                    val trail = Arrows.exitAt(cx, cy)
+                    if (trail != null && trail.kind != Arrows.RED) { pushing = true; exitTo = Arrows.destination(trail.kind) }
+                }
             }
         }
         noclip = if (pushing) min(1.0, noclip + dt / 2.2) else max(0.0, noclip - dt * 1.2)
-        if (noclip >= 1.0) { enter(noclipTarget(), "notice.you_noclipped_through_the_wall"); flash = 1.0; return }
+        if (noclip >= 1.0) { enter(if (exitTo >= 0) exitTo else noclipTarget(), "notice.you_noclipped_through_the_wall"); flash = 1.0; return }
 
         near = (NOCLIPS[level] ?: emptyList()).minOfOrNull { hypot(it[0] + 0.5 - x, it[1] + 0.5 - y) }.let { if (it == null) 0.0 else (1 - it / 22).coerceIn(0.0, 1.0) }
         val inM = level == 0 && Manila.inside(x, y)
@@ -348,6 +355,11 @@ class Game {
             } else if (e.type == E_JERRY) { // Jerry sits in his room and watches; the cult around him chants
                 if (d < 7 && !warnJerry) { warnJerry = true; say("notice.jerry_and_his_cult") }
             } else if (e.type == E_CULTIST) {
+            } else if (e.type == E_FROWNER) { // Frowner: only watches. Come close (or leave it far behind) and it is watching from somewhere else
+                if (d < 4.0 || d > 26) {
+                    val ang = Math.random() * 6.283; val r = 10 + Math.random() * 7
+                    val q = findFree(x + cos(ang) * r, y + sin(ang) * r); e.x = q.first; e.y = q.second
+                }
             } else if (awake) { // Smiler: only moves while you are NOT looking at it, drifts through walls (a building's Smiler stays inside it)
                 var df = (atan2(e.y - y, e.x - x) - a) % (2 * PI)
                 if (df > PI) df -= 2 * PI; if (df < -PI) df += 2 * PI
@@ -356,6 +368,11 @@ class Game {
                 if (smilerHome != null) { e.x = e.x.coerceIn(smilerHome[0] + 1.0, smilerHome[2].toDouble()); e.y = e.y.coerceIn(smilerHome[1] + 1.0, smilerHome[3].toDouble()) }
             }
             if (awake && grace <= 0.0 && d < dif.catchR && isLethal(e)) { dead = true; deadT = 0.0; deathMsg = "notice.you_were_caught" }
+        }
+        if (level == LV_FLOODED) { // DO NOT FOLLOW THE RED ARROWS
+            val red = Arrows.redDistance(x, y)
+            if (red < 9) { dg = max(dg, 1 - red / 9); if (!warnRed) { warnRed = true; say("notice.the_red_arrows_are_a_mistake") } }
+            if (red < 1.3 && !dif.explore && grace <= 0.0) { dead = true; deadT = 0.0; deathMsg = "notice.you_followed_the_red_arrows" }
         }
         danger = dg.coerceIn(0.0, 1.0)
         presence += (pr - presence) * min(1.0, dt * 3)
@@ -370,6 +387,14 @@ class Game {
         // Level 414: the arch at the end of the vines leads into the garden; in the garden, wishing to leave opens the way out
         for (o in garden) if (o.type == Garden.T_GATE && hypot(o.x + 0.5 - x, o.y + 0.5 - y) < 0.8) { enter(LV_HORTUS, "notice.you_followed_the_vines_through_the"); return }
         if (level == LV_HORTUS) updateGarden(dt, fwd, str)
+        if (level == LV_SUBLIMITY) { // meditate (stand still) for 45 seconds, or walk into the black water
+            val before = meditT
+            meditT = if (moving) 0.0 else meditT + dt
+            if (before < 15 && meditT >= 15) say("notice.the_water_grows_still")
+            if (before < 30 && meditT >= 30) say("notice.the_light_leaves_the_water")
+            darkT = if (Level37Sublimity.inDarkWater(x, y)) darkT + dt else 0.0
+            if (meditT >= 45 || darkT >= 1.2) { enter(LV_FLOODED, "notice.you_sank_into_black_water"); flash = 1.0; return }
+        }
     }
 
     /** After the death animation: the trial pulls you out of danger on Class 3+ levels (sometimes), or you simply start over. */

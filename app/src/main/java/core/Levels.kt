@@ -34,6 +34,12 @@ interface LevelSpec {
     fun keepsMaze(x: Int, y: Int): Boolean = false
     /** Levels with blackout zones set this and answer how lit the lamp cell around (x, y) is: 1 = normal, less = dark. */
     val zones: Boolean get() = false
+    /** The floor: 0 dry, 1 still water, 2 dark water with ripples and now and then a larger wave. */
+    val water: Int get() = 0
+    /** Ceiling lamp panels. A level without them has none drawn; its `flicker` must leave every lamp dead too. */
+    val lamps: Boolean get() = true
+    /** No music and no ambient sound at all. */
+    val silent: Boolean get() = false
     /** Set for levels under an open sky (see OpenWorld). */
     val world: OpenWorld? get() = null
     /** Where you arrive [x, y] (default: near the origin, level 0 near the Manila Room). */
@@ -41,10 +47,10 @@ interface LevelSpec {
     fun darkness(x: Int, y: Int): Double = 1.0
 }
 
-/** Level numbers are the Backrooms Wikidot numbers (the one unnumbered level, The Grave, is -1): the id of a level IS its number (0 1 2 3 4 5 6 11 37 75 139 182 201 414), in this order. */
+/** Level numbers are the Backrooms Wikidot numbers (the one unnumbered level, The Grave, is -1): the id of a level IS its number (0 1 2 3 4 5 6 11 23 37 75 139 165 182 201 378 414), in this order. */
 val LEVEL_SPECS: List<LevelSpec> = listOf(
     Level00Threshold, Level01HabitableZone, Level02AbandonedUtilityHalls, Level03ElectricalStation, Level04AbandonedOffice, Level05TerrorHotel, Level06LightsOut,
-    Level11TheCity, Level23PetrifiedGarden, Level37Sublimity, Level75Liminality, Level139WarriorsTrial, Level165LyingBliss, Level182Aromatherapy, Level201Aesthetic, Level414HortusAeturnus, LevelUnnumberedGrave)
+    Level11TheCity, Level23PetrifiedGarden, Level37Sublimity, Level75Liminality, Level139WarriorsTrial, Level165LyingBliss, Level182Aromatherapy, Level201Aesthetic, Level378FloodedComplex, Level414HortusAeturnus, LevelUnnumberedGrave)
 
 val LEVELS: List<LevelDef> = LEVEL_SPECS.map { it.def }
 private val SPECS_BY_ID: Map<Int, LevelSpec> = LEVEL_SPECS.associateBy { it.def.id }
@@ -57,4 +63,5 @@ fun levelDef(id: Int): LevelDef = levelSpec(id).def
 const val LV_THRESHOLD = 0   // Level 0: yellow halls, the Manila Room, Lobby hallucinations
 const val LV_CITY = 11       // Level 11: The City That Never Sleeps
 const val LV_SUBLIMITY = 37  // Level 37: pools (water shimmer)
+const val LV_FLOODED = 378 // Level 378: the dark flooded complex (arrows on its walls)
 const val LV_HORTUS = 414    // Level 414: Hortus Aeturnus, the endless garden (entered through Garden gates, left by a path of flowers)

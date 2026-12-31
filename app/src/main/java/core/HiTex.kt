@@ -28,8 +28,8 @@ class MipTex(base: IntArray) {
     }
 }
 
-/** [wallAlt] is the level's second wallpaper; it is [wall] itself when there is only one. */
-class HiTex(val wall: MipTex, val wallAlt: MipTex, val floor: MipTex, val ceil: MipTex, val panel: MipTex) {
+/** [wallAlt] is the level's second wallpaper; it is [wall] itself when there is only one. [arrows]: Level 378's painted walls, by Arrows kind. */
+class HiTex(val wall: MipTex, val wallAlt: MipTex, val floor: MipTex, val ceil: MipTex, val panel: MipTex, val arrows: List<MipTex> = emptyList()) {
     val hasAlt get() = wallAlt !== wall
 }
 
@@ -68,7 +68,8 @@ private fun buildHi(lv: Int): HiTex {
     val papers = if (lv == MANILA_TEX) emptyList() else levelSpec(lv).wallpapers.mapNotNull { paper(it, plain) }
     val wall = MipTex(papers.getOrElse(0) { plain })
     return HiTex(wall, if (papers.size > 1) MipTex(papers[1]) else wall,
-        MipTex(upscale(set.floor, 0.16, seed + 2)), MipTex(upscale(set.ceil, 0.06, seed + 4)), MipTex(upscale(set.panel, 0.02, seed + 6)))
+        MipTex(upscale(set.floor, 0.16, seed + 2)), MipTex(upscale(set.ceil, 0.06, seed + 4)), MipTex(upscale(set.panel, 0.02, seed + 6)),
+        if (lv == LV_FLOODED) List(Arrows.KINDS) { MipTex(Arrows.paintOn(plain, it)) } else emptyList())
 }
 
 /** About 6 MB a level, so only the few used last are kept. */

@@ -7,6 +7,21 @@ object Level37Sublimity : LevelSpec {
     override val def = LevelDef(37, "level.level_37", "level.sublimity", "level.warm_tiled_halls_and_still_water", "menu.none", 0, 0, 5, 0.55, 0.12, 0.006, intArrayOf(236, 250, 256), 0x6FD8E8, safe = true, danger = 1)
     override val noclip = intArrayOf(75, 5, 0, 11)
     override val flicker = doubleArrayOf(0.02, 0.05, 0.05)
+    override val water = 1
+    override val zones = true
+
+    private const val PATCH = 64
+    /** The middle of the dark patch in the stretch of map around (x, y), or null when that stretch has none. */
+    private fun patch(sx: Int, sy: Int): IntArray? =
+        if (h(sx, sy, 3795) >= 0.55 && !(sx == 0 && sy == 0)) null
+        else intArrayOf(sx * PATCH + 16 + (h(sx, sy, 3796) * 32).toInt(), sy * PATCH + 16 + (h(sx, sy, 3797) * 32).toInt())
+    private fun fromPatch(x: Double, y: Double): Double {
+        val p = patch(Math.floorDiv(floor(x).toInt(), PATCH), Math.floorDiv(floor(y).toInt(), PATCH)) ?: return 1e9
+        return hypot(p[0] + 0.5 - x, p[1] + 0.5 - y)
+    }
+    /** True in the black middle of a dark patch: going there takes you to Level 378. */
+    fun inDarkWater(x: Double, y: Double) = fromPatch(x, y) < 3.0
+    override fun darkness(x: Int, y: Int): Double { val d = fromPatch(x + 0.5, y + 0.5); return if (d < 6) 0.05 else if (d < 11) 0.4 else 1.0 }
 
     override fun wall(x: Int, y: Int): Boolean { // Poolrooms: bright halls, columns, wide archways
         if (Math.floorMod(x, 7) == 0 && Math.floorMod(y, 7) == 0) return true

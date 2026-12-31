@@ -33,7 +33,7 @@ float gX, gY, gDx, gDy, gPlX, gPlY, gHz, gVs, gFk, gGl, gT, gPs;
 float gPeriod, gLamp0, gIp, gAmbient, gFalloff, gLantern;
 vec3 gTn; bool gZones;
 float gW, gH; int gKx0, gKy0;
-bool gWater, gManilaOn; int gManilaX, gManilaY;
+bool gManilaOn; int gWater, gManilaX, gManilaY;
 int gBx, gBy; float gFx, gFy;
 uint gSeed;
 int gQuality;   // 0 Low / 1 Medium / 2 High — from Settings.quality
@@ -47,7 +47,7 @@ void loadHeader() {
     a = D(4);  gFalloff = a.x; gLantern = a.y;
     a = D(5);  gTn = a.xyz; gZones = a.w > 0.5;
     a = D(6);  gW = a.x; gH = a.y; gKx0 = int(a.z); gKy0 = int(a.w);
-    a = D(7);  gWater = a.x > 0.5; gManilaOn = a.y > 0.5; gManilaX = int(a.z); gManilaY = int(a.w);
+    a = D(7);  gWater = int(a.x); gManilaOn = a.y > 0.5; gManilaX = int(a.z); gManilaY = int(a.w);
     a = D(9);  gSeed = uint(a.y) | (uint(a.z) << 16u); gQuality = int(a.w);
     a = D(13); gBx = int(a.x); gBy = int(a.y); gFx = a.z; gFy = a.w;
 }
@@ -89,6 +89,14 @@ int nearWalls(int cellX, int cellY) {   // Renderer.nearWalls()
     return wallBit(mid, cx - 1) | (wallBit(mid, cx + 1) << 1) | (wallBit(up, cx) << 2) | (wallBit(down, cx) << 3)
          | (wallBit(up, cx - 1) << 4) | (wallBit(up, cx + 1) << 5) | (wallBit(down, cx - 1) << 6) | (wallBit(down, cx + 1) << 7)
          | (wallBit(mid, cx) << 8);
+}
+// how the water changes the light on the floor; Renderer.ripple()
+float ripple(float wx, float wy) {
+    float still = 0.85 + 0.2 * sin(wx * 9.0 + gT * 1.5) * sin(wy * 9.0 + gT * 1.1);
+    if (gWater == 1) return still;
+    float swell = max(0.0, sin(gT * 0.42)), crest = max(0.0, sin((wx * 0.8 + wy * 0.6) * 1.7 - gT * 3.2));
+    float wave = swell * swell * swell * swell * crest * crest * crest * crest;   // a larger one, about every 15 s
+    return still + 0.14 * sin((wx + wy) * 5.0 - gT * 2.3) + 1.1 * wave;
 }
 float corner(int near, float fx, float fy, float strength) {
     if (near == 0) return 1.0;
@@ -168,18 +176,19 @@ vec3 floorCeil(int xx, int yy) {
     bool man = gManilaOn && cellX >= gManilaX && cellX < gManilaX + 9 && cellY >= gManilaY && cellY < gManilaY + 9;
     int base = man ? 4 : 0;
     int p = int(gPeriod);
-    bool lamp = dr < 0 && imod(cellX, p) == 1 && imod(cellY, p) == 1;
+    bool panels = D(11).x > 0.5;
+    bool lamp = panels && dr < 0 && imod(cellX, p) == 1 && imod(cellY, p) == 1;
     float l = man ? 1.05 : lightAt(lx, ly, off) * gGl;
     if (gQuality >= 2 && !lamp) {
         l *= corner(nearWalls(cellX, cellY), u, v, dr > 0 ? 0.55 : 0.4);
-        if (dr < 0) l *= 1.0 + glow(fromPanel(gBx, lx), fromPanel(gBy, ly));
+        if (dr < 0 && panels) l *= 1.0 + glow(fromPanel(gBx, lx), fromPanel(gBy, ly));
     }
     int l16 = lod16((rd * 2.0 * length(vec2(gPlX, gPlY)) / gW * 512.0) * (rd / abs(float(dr)) * 512.0));
     vec3 tex = sampleTex(base + (dr > 0 ? 1 : (lamp ? 3 : 2)), u, v, mipLevel(l16, xx, yy), gQuality >= 1 && l16 == 0, false);
     if (dr > 0) {
         float wat = 1.0;
         // Low quality: skip water ripple (ALU + trig) — flat wet look still via 0.85
-        if (gWater) wat = (gQuality < 1) ? 0.85 : (0.85 + 0.2 * sin((float(gBx) + lx) * 9.0 + gT * 1.5) * sin((float(gBy) + ly) * 9.0 + gT * 1.1));
+        if (gWater != 0) wat = (gQuality < 1) ? 0.85 : ripple(float(gBx) + lx, float(gBy) + ly);
         return mulc(tex, l * fog * 0.85 * wat, gTn);
     }
     return mulc(tex, l * (lamp ? max(fog, 0.6) : fog), gTn);
@@ -188,7 +197,7 @@ vec3 floorCeil(int xx, int yy) {
 // ---- a wall pixel; A = (distance, line height, top edge, u), B = (kr, kg, kb, brightness), C = (unstable, texture set, mip level in 16ths) ----
 vec3 wallPixel(int xx, int yy, vec4 A, vec4 B, vec4 C) {
     int set = int(C.y), l16 = int(C.z);
-    int layer = set == 1 ? 4 : (set == 2 ? 8 : 0);      // the level's wall, the Manila Room's, the level's other wallpaper
+    int layer = set >= 3 ? set + 1 : (set == 1 ? 4 : (set == 2 ? 8 : 0)); // the level's wall, the Manila Room's, the other wallpaper, or an arrow
     float v = clamp((float(yy) + 0.5 - A.z) / A.y, 0.0, 0.999999);
     int level = mipLevel(l16, xx, yy);
     bool filtered = gQuality >= 1 && l16 == 0;
@@ -339,6 +348,13 @@ vec4 sprite(int type, float u, float v, float dim, bool fr) {
         bool legs = v > 0.78 && (abs(u - 0.65) < 0.09 || abs(u - 0.35) < 0.09 || abs(u + 0.25) < 0.09 || abs(u + 0.5) < 0.09);
         if (sq((u + 0.82) / 0.07) + sq((v - 0.33) / 0.07) < 1.0) return fr ? PC(120.0, 255.0, 150.0) : PC(255.0, 50.0, 30.0);
         return (body || head || legs) ? SC(16.0, 14.0, 10.0, dim) : vec4(0.0);
+    }
+    if (type == 12) {  // frowner
+        float fc = 0.53 - 0.07 * (1.0 - sq(u / 0.62));
+        bool face = sq((abs(u) - 0.34) / 0.13) + sq((v - 0.34) / 0.03) < 1.0 || (abs(u) < 0.6 && abs(v - fc) < 0.022);
+        if (face) return PC(205.0, 232.0, 255.0);
+        if (sq(u / 0.88) + sq((v - 0.42) / 0.24) < 1.0) return PC(8.0, 10.0, 14.0);
+        return vec4(0.0);
     }
     // smiler (2)
     float yc = 0.47 + 0.06 * (1.0 - sq(u / 0.62));

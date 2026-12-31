@@ -137,7 +137,7 @@ fun noclipIndex(lv: Int, x: Int, y: Int): Int {
     for (k in l.indices) if (l[k][0] == x && l[k][1] == y) return k
     return -1
 }
-fun unstable(lv: Int, x: Int, y: Int) = noclipIndex(lv, x, y) >= 0
+fun unstable(lv: Int, x: Int, y: Int) = noclipIndex(lv, x, y) >= 0 || lv == LV_FLOODED && Arrows.exitAt(x, y) != null
 
 fun free(lv: Int, nx: Double, ny: Double, r: Double = 0.2) =
     !isWall(lv, floor(nx - r).toInt(), floor(ny - r).toInt()) && !isWall(lv, floor(nx + r).toInt(), floor(ny - r).toInt()) &&

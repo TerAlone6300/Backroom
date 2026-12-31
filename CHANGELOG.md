@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Levels
+- **Level 378: The Flooded Complex.** Unlit flooded rooms and corridors (no ambient light, no music, no ambient sound) with rippling water, larger waves now and then, and Frowners that only watch. Reach it from Level 37 by walking into a patch of black water, or by standing still for 45 seconds. Arrows painted on the walls lead out: blue to Level 37, green with a flower to Level 414. Never follow the red ones. Arrows to Levels 186 and 588 will appear when those levels are added.
+- Level 37 has dark patches and still water.
+
 ### Fixes
 - Vietnamese is now drawn in the same font as English. The game asked each computer and phone for its own default font, and where that font lacked some Vietnamese letters they were drawn in a different one. The game now ships Noto Sans and Noto Serif (SIL Open Font License) and uses them for every language, on Desktop and Android.
 

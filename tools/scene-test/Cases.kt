@@ -75,6 +75,12 @@ fun allCases(): List<() -> Case> {
     out.add(mk("fx_near_flash", 1, a = 0.7, setup = { it.near = 1.0; it.flash = 0.3 }))
     out.add(mk("fx_dead_fade", 0, a = 0.7, setup = { it.dead = true; it.deadT = 0.6 }))
     out.add(mk("hud_off", 0, hud = false))
+    for ((tag, kind, sx) in listOf(Triple("blue", Arrows.BLUE, 0), Triple("red", Arrows.RED, -1))) out.add(mk("lv378_${tag}_arrow", 378) { g ->
+        val t = Arrows.trail(sx, 0)!!; check(t.kind == kind)
+        val i = minOf(2, t.path.size - 2); val c = t.path[i]; val n = t.path[minOf(i + 4, t.path.size - 1)]
+        g.x = c[0] + 0.5; g.y = c[1] + 0.5; g.a = kotlin.math.atan2((n[1] - c[1]).toDouble(), (n[0] - c[0]).toDouble()) + 0.4
+        g.entities.clear(); g.entities.add(Entity(g.x + 2.5 * kotlin.math.cos(g.a), g.y + 2.5 * kotlin.math.sin(g.a), E_FROWNER))
+    })
     out.add(mk("lv0_quality_medium", 0, quality = Settings.Q_MED))
     out.add(mk("lv0_quality_low", 0, quality = Settings.Q_LOW))
     return out

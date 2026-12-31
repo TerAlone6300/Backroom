@@ -163,6 +163,18 @@ Level này sử dụng hệ thống chỉ số riêng thay vì ba dòng mô tả
 - **Thông tin khác:** Thế giới vaporwave gồm Neon City (thành phố đêm neon), Cool Desert (đền thờ Hy-La Mã + cát tím/mint) và Sunset Coast (bãi biển + cầu tàu, mặt trời luôn lặn). Trong game: bốn bức tường noclip là TV dẫn tới Level 0, 11, 37 và 182.
 - **Wikidot:** https://backrooms-wiki.wikidot.com/level-201
 
+### Level 378 — Khu phức hợp ngập nước
+
+- **An toàn:** Nguy hiểm — tối hơn nhiều và bất an hơn Level 37.
+- **Thực thể:** Frowners — thường chỉ đứng quan sát, không tấn công. Lại gần là chúng biến mất rồi xuất hiện ở chỗ khác.
+- **Thông tin khác:** Những căn phòng và hành lang ngập nước nối liền nhau. Không có ánh sáng môi trường, nhạc nền hay âm thanh môi trường; bạn chỉ thấy nhờ ánh sáng mang theo. Nước luôn khoảng 17°C, gợn sóng liên tục, thỉnh thoảng có đợt sóng lớn. Không có căn cứ, tiền đồn hay cộng đồng nào.
+- **Lối vào:** Ở Level 37, đi vào giữa vùng nước tối đen, hoặc đứng yên thiền khoảng 45 giây.
+- **Lối ra:** Đi theo mũi tên sơn trên tường tới cuối đường rồi đẩy vào bức tường không đặc.
+  - Mũi tên xanh dương → Level 37.
+  - Mũi tên xanh lá có hình hoa → Level 414.
+  - **TUYỆT ĐỐI KHÔNG đi theo mũi tên đỏ.**
+- **Chưa có trong game:** mũi tên xanh lá không ký hiệu (Level 186) và mũi tên hồng/tím hiếm (Level 588) sẽ xuất hiện khi hai level này được thêm vào.
+
 ### Level 414 — Hortus Aeturnus
 
 - **Cấp độ:** Class Habitable

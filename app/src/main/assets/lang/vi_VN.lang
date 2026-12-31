@@ -245,3 +245,14 @@ dressing.built_in=
 dressing.hint_desktop=
 dressing.hint_android=
 dressing.folder_path=
+
+# ===== Level 378 =====
+level.level_378=
+level.flooded_complex=
+level.black_water_and_silence=
+entity.frowners=
+notice.the_water_grows_still=
+notice.the_light_leaves_the_water=
+notice.you_sank_into_black_water=
+notice.the_red_arrows_are_a_mistake=
+notice.you_followed_the_red_arrows=

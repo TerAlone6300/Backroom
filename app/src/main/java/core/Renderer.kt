@@ -66,6 +66,15 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
     private val walls by lazy { Array(W) { Wall() } }
     private val solidFrom = IntArray(W); private val solidTo = IntArray(W) // rows [from, to) that the wall covers completely
 
+    /** How the water changes the light on the floor at (wx, wy); scene.glsl does the same. */
+    private fun ripple(kind: Int, wx: Double, wy: Double, t: Double): Double {
+        val still = 0.85 + 0.2 * fsin(wx * 9 + t * 1.5) * fsin(wy * 9 + t * 1.1)
+        if (kind == 1) return still
+        val swell = max(0.0, fsin(t * 0.42)); val crest = max(0.0, fsin((wx * 0.8 + wy * 0.6) * 1.7 - t * 3.2))
+        val wave = swell * swell * swell * swell * crest * crest * crest * crest // a larger one, about every 15 s
+        return still + 0.14 * fsin((wx + wy) * 5 - t * 2.3) + 1.1 * wave
+    }
+
     private fun scanWalls(lv: Int, x: Double, y: Double) {
         winX = floor(x).toInt() - Scene.WIN_R; winY = floor(y).toInt() - Scene.WIN_R
         for (j in wallBits.indices) {
@@ -89,7 +98,8 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
     private class Wall(var set: Int = 0, var u: Double = 0.0, var br: Double = 0.0, var perp: Double = 0.0, var lineH: Double = 0.0,
                        var l16: Int = 0, var unstable: Boolean = false)
 
-    /** The wall DDA of one column (render() and buildScene() both use it). set: 0 level, 1 Manila Room, 2 the level's other wallpaper. */
+    /** The wall DDA of one column (render() and buildScene() both use it). set: 0 level, 1 Manila Room, 2 the level's other wallpaper,
+     *  3 + kind an arrow of Level 378. */
     private fun castWall(lv: Int, d: LevelDef, lp: Lamps, x: Double, y: Double, rx: Double, ry: Double, pl: Double, vs: Double,
                          fk: Double, gl: Double, t: Double, hasAlt: Boolean, out: Wall) {
         var mapX = floor(x).toInt(); var mapY = floor(y).toInt()
@@ -115,6 +125,10 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         // rooms are 6 cells: each one has its own paper
         out.set = if (man) 1 else if (hasAlt && h(Math.floorDiv(fx, 6), Math.floorDiv(fy, 6), 57) < 0.4) 2 else 0
         out.u = if ((side == 0 && rx > 0) || (side == 1 && ry < 0)) 1.0 - along else along
+        if (lv == LV_FLOODED) {
+            val arrow = Arrows.at(mapX, mapY, if (side == 0) -stepX else 0, if (side == 1) -stepY else 0)
+            if (arrow >= 0) { out.set = 3 + arrow / 2; if (arrow and 1 != 0) out.u = 1.0 - out.u }
+        }
         out.br = br; out.perp = perp; out.lineH = lineH; out.unstable = unstable(lv, mapX, mapY)
         out.l16 = Shading.lod16((HI_SIZE / lineH) * (HI_SIZE * 2 * perp * pl / (W * abs(if (side == 0) rx else ry))))
     }
@@ -465,6 +479,11 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
                 else if (type == 0 && v in 0.075..0.10 && abs(abs(u) - 0.17) < 0.07) pack(255, 255, 225)
                 else if (fr && type == 3 && v in 0.075..0.10 && abs(abs(u) - 0.17) < 0.07) pack(130, 255, 160) else dark
             }
+            E_FROWNER -> { // Frowner: cold eyes and a turned-down mouth in a patch of black
+                val fc = 0.53 - 0.07 * (1 - sq(u / 0.62))
+                if (sq((abs(u) - 0.34) / 0.13) + sq((v - 0.34) / 0.03) < 1 || (abs(u) < 0.6 && abs(v - fc) < 0.022)) pack(205, 232, 255)
+                else if (sq(u / 0.88) + sq((v - 0.42) / 0.24) < 1) pack(8, 10, 14) else 0
+            }
             5 -> { // Deathmoth: a big pale moth, a skull-like mark on each wing
                 val body = abs(u) < 0.1 && v in 0.15..0.85
                 val wing = abs(u) in 0.1..0.95 && abs(v - 0.45) < 0.38 * (1 - (abs(u) - 0.1) / 0.9)
@@ -640,6 +659,7 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
             }
         } else {
             val tex = hi!!
+            val water = spec.water; val panels = spec.lamps
             par(W) { b, c0, c1 ->
                 val lp = bands[b]
                 for (xx in c0 until c1) {
@@ -684,15 +704,15 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
                             if (ground) {
                                 val l = if (effects) light * Shading.corner(near, u, v, 0.55) else light
                                 val c = Shading.sample(mt.floor, u, v, Shading.level(l16, xx, below, smooth), bi, false)
-                                val wet = if (lv == LV_SUBLIMITY) 0.85 + 0.2 * fsin(wx * 9 + t * 1.5) * fsin(wy * 9 + t * 1.1) else 1.0
+                                val wet = if (water == 0) 1.0 else ripple(water, wx, wy, t)
                                 px[below * W + xx] = mul(c, l * fog * 0.85 * wet, tn)
                             }
                             if (ceiling) {
-                                val lamp = Math.floorMod(ix, d.period) == 1 && Math.floorMod(iy, d.period) == 1 // a ceiling panel
+                                val lamp = panels && Math.floorMod(ix, d.period) == 1 && Math.floorMod(iy, d.period) == 1 // a ceiling panel
                                 var l = light
                                 if (effects && !lamp) {
                                     l *= Shading.corner(near, u, v, 0.4)
-                                    l *= 1 + Shading.glow(wx - (floor((wx - 1.5) * d.ip + 0.5) * d.period + 1.5), wy - (floor((wy - 1.5) * d.ip + 0.5) * d.period + 1.5))
+                                    if (panels) l *= 1 + Shading.glow(wx - (floor((wx - 1.5) * d.ip + 0.5) * d.period + 1.5), wy - (floor((wy - 1.5) * d.ip + 0.5) * d.period + 1.5))
                                 }
                                 val c = Shading.sample(if (lamp) mt.panel else mt.ceil, u, v, Shading.level(l16, xx, above, smooth), bi, false)
                                 px[above * W + xx] = mul(c, l * (if (lamp) max(fog, 0.6) else fog), tn)
@@ -706,7 +726,7 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
             par(W) { _, c0, c1 ->
                 for (xx in c0 until c1) {
                     val wall = walls[xx]
-                    val paper = when (wall.set) { 1 -> manila!!.wall; 2 -> tex.wallAlt; else -> tex.wall }
+                    val paper = when (wall.set) { 0 -> tex.wall; 1 -> manila!!.wall; 2 -> tex.wallAlt; else -> tex.arrows[wall.set - 3] }
                     val lineH = wall.lineH; val top = hz - lineH / 2; val bottom = hz + lineH / 2; val perRow = 1 / lineH
                     val bi = smooth && wall.l16 == 0 // a mip that is not magnified needs no filtering
                     val k = (wall.br * 256).toInt().coerceIn(0, 640); val kr = k * tn[0]; val kg = k * tn[1]; val kb = k * tn[2]
@@ -975,10 +995,11 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         out.put(4, d.falloff, d.lantern, x, y)
         out.put(5, tn[0].toDouble(), tn[1].toDouble(), tn[2].toDouble(), if (zonesOn) 1.0 else 0.0)
         out.put(6, W.toDouble(), H.toDouble(), kx0.toDouble(), ky0.toDouble())
-        out.put(7, if (lv == LV_SUBLIMITY) 1.0 else 0.0, if (lv == 0) 1.0 else 0.0, Manila.CX.toDouble(), Manila.CY.toDouble())
+        out.put(7, levelSpec(lv).water.toDouble(), if (lv == 0) 1.0 else 0.0, Manila.CX.toDouble(), Manila.CY.toDouble())
         out.put(8, rk.toDouble(), fadeI.toDouble(), wash.toDouble(), amp.toDouble())
         // D(9).w = quality tier (0 Low / 1 Med / 2 High) for shader early-outs
         out.put(9, ((seed ushr 8) and 0xFFFF).toDouble(), (worldSeed and 0xFFFF).toDouble(), (worldSeed ushr 16).toDouble(), Settings.quality.toDouble())
+        out.put(11, if (levelSpec(lv).lamps) 1.0 else 0.0, 0.0, 0.0, 0.0)
         out.put(10, if (g.halluc > 0.04) g.halluc else 0.0, ng.toDouble(), ns.toDouble(), nh.toDouble())
         out.put(Scene.CELL, floor(x), floor(y), x - floor(x), y - floor(y))
         out.dataSerial++

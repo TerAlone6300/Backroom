@@ -41,8 +41,9 @@ object Sound {
         val b = backend ?: return
         val inGame = playing && (scr == Scr.GAME || scr == Scr.PAUSE)
         val duck = (if (scr == Scr.PAUSE) 0.4 else 1.0) * (if (dead) 0.35 else 1.0)
-        val m = if (inGame) pick(b, "audio/music/${soundId(level)}.ogg") else pick(b, "audio/music/menu.ogg")
-        val a = if (inGame) pick(b, "audio/ambient/${levelSpec(level).ambient(x, y)}.ogg", "audio/ambient/${soundId(level)}.ogg") else null
+        val silent = inGame && levelSpec(level).silent
+        val m = if (silent) null else if (inGame) pick(b, "audio/music/${soundId(level)}.ogg") else pick(b, "audio/music/menu.ogg")
+        val a = if (inGame && !silent) pick(b, "audio/ambient/${levelSpec(level).ambient(x, y)}.ogg", "audio/ambient/${soundId(level)}.ogg") else null
         step(b, music, m, Settings.musicVol * Settings.musicVol * duck, dt)
         step(b, ambient, a, Settings.ambientVol * Settings.ambientVol * duck, dt)
     }
