@@ -56,7 +56,7 @@ private fun relaunchOnZink(args: Array<String>): Boolean {
 
 /** The frame the game draws into. Replaced when Options changes the frame size. */
 private class FrameBuf(w: Int, h: Int) {
-    val r = Renderer(w, h)
+    val r = Renderer(w, h, threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 8)) // desktop cores are alike: use up to 8
     val img = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
     val px = (img.raster.dataBuffer as DataBufferInt).data
 }

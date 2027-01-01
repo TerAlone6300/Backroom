@@ -67,6 +67,20 @@ object Arrows {
         return trails.getOrPut(key) { Slot(build(sx, sy)) }.trail
     }
 
+    /** The 3 x 3 trails round a sector, kept so that the lookups of every screen column allocate nothing. */
+    private class Near(val seed: Int, val cx: Int, val cy: Int, val trails: Array<Trail?>)
+    private val nearby = arrayOfNulls<Near>(16) // shared by the render threads: entries are immutable
+
+    private fun around(cx: Int, cy: Int): Array<Trail?> {
+        val slot = (cx and 3) or ((cy and 3) shl 2)
+        val n = nearby[slot]
+        if (n != null && n.cx == cx && n.cy == cy && n.seed == worldSeed) return n.trails
+        val list = arrayOfNulls<Trail>(9)
+        for (i in 0..8) list[i] = trail(cx - 1 + i % 3, cy - 1 + i / 3)
+        nearby[slot] = Near(worldSeed, cx, cy, list)
+        return list
+    }
+
     private fun face(x: Int, y: Int, nx: Int, ny: Int) =
         (x.toLong() shl 34) xor ((y.toLong() and 0xFFFFFFFFL) shl 2) xor (if (nx < 0) 0L else if (nx > 0) 1L else if (ny < 0) 2L else 3L)
 
@@ -129,8 +143,8 @@ object Arrows {
         val cx = Math.floorDiv(x + nx, SECTOR); val cy = Math.floorDiv(y + ny, SECTOR)
         val key = face(x, y, nx, ny)
         var found = -1
-        for (sy in cy - 1..cy + 1) for (sx in cx - 1..cx + 1) {
-            val a = trail(sx, sy)?.faces?.get(key) ?: continue
+        for (trail in around(cx, cy)) {
+            val a = trail?.faces?.get(key) ?: continue
             if (a / 2 == RED) return a
             if (found < 0) found = a
         }
@@ -141,8 +155,8 @@ object Arrows {
     fun exitAt(x: Int, y: Int): Trail? {
         val cx = Math.floorDiv(x, SECTOR); val cy = Math.floorDiv(y, SECTOR)
         var found: Trail? = null
-        for (sy in cy - 1..cy + 1) for (sx in cx - 1..cx + 1) {
-            val t = trail(sx, sy) ?: continue
+        for (t in around(cx, cy)) {
+            if (t == null) continue
             if (t.exit[0] != x || t.exit[1] != y) continue
             if (t.kind == RED) return t
             if (found == null) found = t
@@ -154,8 +168,8 @@ object Arrows {
     fun redDistance(x: Double, y: Double): Double {
         val cx = Math.floorDiv(floor(x).toInt(), SECTOR); val cy = Math.floorDiv(floor(y).toInt(), SECTOR)
         var best = 1e9
-        for (sy in cy - 1..cy + 1) for (sx in cx - 1..cx + 1) {
-            val t = trail(sx, sy) ?: continue
+        for (t in around(cx, cy)) {
+            if (t == null) continue
             if (t.kind == RED) best = min(best, hypot(t.stand[0] + 0.5 - x, t.stand[1] + 0.5 - y))
         }
         return best

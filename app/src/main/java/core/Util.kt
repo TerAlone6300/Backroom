@@ -28,4 +28,6 @@ fun h(x: Int, y: Int, s: Int): Double {
     return (n and 0xFFFF) / 65536.0
 }
 
-fun pack(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r.coerceIn(0, 255) shl 16) or (g.coerceIn(0, 255) shl 8) or b.coerceIn(0, 255)
+fun pack(r: Int, g: Int, b: Int) =
+    if ((r or g or b) and -256 == 0) (0xFF shl 24) or (r shl 16) or (g shl 8) or b // in range, the usual case: one test instead of six
+    else (0xFF shl 24) or (r.coerceIn(0, 255) shl 16) or (g.coerceIn(0, 255) shl 8) or b.coerceIn(0, 255)

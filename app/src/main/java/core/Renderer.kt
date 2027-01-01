@@ -40,6 +40,7 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
         val hmx = IntArray(8); val hmy = IntArray(8); val hsd = IntArray(8); val hht = IntArray(8); val hpp = DoubleArray(8) // wall hits along one city ray
         // smooth lighting: flicker and blackout factor of the four lamps (x, y) .. (x + 1, y + 1) round the last point
         var qf = -1; var qx = 0; var qy = 0; val ql = DoubleArray(4); val qz = DoubleArray(4)
+        var same = false // all four alike (the usual case): nothing to blend
         fun around(sp: LevelSpec, d: LevelDef, x: Int, y: Int, t: Double, zones: Boolean) {
             if (qf == frame && x == qx && y == qy) return
             qf = frame; qx = x; qy = y
@@ -47,6 +48,7 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
                 val ax = x + (i and 1); val ay = y + (i shr 1)
                 ql[i] = at(d.id, ax, ay, t); qz[i] = if (zones) zone(sp, d, ax, ay) else 1.0
             }
+            same = ql[0] == ql[1] && ql[0] == ql[2] && ql[0] == ql[3] && qz[0] == qz[1] && qz[0] == qz[2] && qz[0] == qz[3]
         }
         fun at(lv: Int, x: Int, y: Int, t: Double): Double {
             if (mf == frame && x == mx && y == my) return mv // neighbouring pixels almost always share the lamp
@@ -424,12 +426,14 @@ class Renderer(val W: Int = FRAME_W, val H: Int = FRAME_H, threads: Int = min(4,
             // blend what the four surrounding lamps are doing, so dead lamps and blackouts fade instead of ending in a hard edge
             val gx = (wx - d.lamp0) * d.ip; val gy = (wy - d.lamp0) * d.ip
             val x0 = floor(gx).toInt(); val y0 = floor(gy).toInt()
-            var bx = gx - x0; bx *= bx * (3 - 2 * bx); var by = gy - y0; by *= by * (3 - 2 * by)
             lp.around(spec, d, x0, y0, t, zonesOn)
             val l = lp.ql; val z = lp.qz
-            val top = l[0] + (l[1] - l[0]) * bx; val bottom = l[2] + (l[3] - l[2]) * bx
-            val ztop = z[0] + (z[1] - z[0]) * bx; val zbottom = z[2] + (z[3] - z[2]) * bx
-            (d.ambient + (top + (bottom - top) * by) / fall) * (ztop + (zbottom - ztop) * by)
+            if (lp.same) (d.ambient + l[0] / fall) * z[0] else {
+                var bx = gx - x0; bx *= bx * (3 - 2 * bx); var by = gy - y0; by *= by * (3 - 2 * by)
+                val top = l[0] + (l[1] - l[0]) * bx; val bottom = l[2] + (l[3] - l[2]) * bx
+                val ztop = z[0] + (z[1] - z[0]) * bx; val zbottom = z[2] + (z[3] - z[2]) * bx
+                (d.ambient + (top + (bottom - top) * by) / fall) * (ztop + (zbottom - ztop) * by)
+            }
         } else (d.ambient + lp.at(d.id, kx, ky, t) / fall) * (if (zonesOn) lp.zone(spec, d, kx, ky) else 1.0)
         return if (lant > 0.0) lamp + lant / (1 + (sq(wx - lpx) + sq(wy - lpy)) * 0.35) else lamp
     }
